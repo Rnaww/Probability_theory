@@ -4,7 +4,7 @@ const picker = (page: Page) => (name: string) =>
   page.getByRole('button', { name, exact: true }).click();
 
 async function begin(page: Page) {
-  await page.goto('./');
+  await page.goto('./#/sealed-case');
   const pick = picker(page);
   await pick('翻开案卷');
   await expect(page.getByRole('heading', { name: '他没碰过这副牌' })).toBeVisible();
@@ -126,7 +126,7 @@ test('desktop evidence is wide, notebook is brief, and characters are local', as
 });
 
 test('legacy experiments and notebook records survive the evidence update', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/sealed-case');
   await page.getByText('翻开案卷').waitFor();
   await page.evaluate(() => {
     const key = 'rib-sealed-prediction-v1';

@@ -14,6 +14,7 @@ import { FinalReport } from './pages/FinalReport';
 import { AssistantPanel } from './components/AssistantPanel';
 import { Intro } from './components/Intro';
 import { StoreProvider, useStore } from './state/store';
+const Study = lazy(() => import('./study/Study'));
 const SealedCase = lazy(() => import('./mystery/SealedCase'));
 const Case001 = lazy(() => import('./pages/Case001').then((m) => ({ default: m.Case001 })));
 const Case002 = lazy(() => import('./pages/Case002').then((m) => ({ default: m.Case002 })));
@@ -53,10 +54,10 @@ function Shell() {
     setIntro(false);
     setState((s) => ({ ...s, introSeen: true }));
   }
-  if (location.pathname === '/')
+  if (location.pathname === '/' || location.pathname === '/sealed-case')
     return (
       <Suspense fallback={<main role="status">正在打开案卷…</main>}>
-        <SealedCase />
+        {location.pathname === '/' ? <Study /> : <SealedCase />}
       </Suspense>
     );
   const completed = Object.values(state.evidence).filter(Boolean).length;
