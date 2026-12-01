@@ -1,12 +1,14 @@
-Character sprites by FALLiNG_AiR, VIsual novel Character Sprite (2021).
-https://opengameart.org/content/visual-novel-character-sprite
-Original files: cha 5/image/pl5.png, pl5 doubt.png, pl5 scoff.png;
-cha 1/image/pl1 serious.png, pl1 happy.png, pl1 surprise.png.
-Cropped, resized and encoded as transparent WebP for this game.
+Character artwork by LisadiKaprio (2019), licensed under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+Male sprite for visual novels (Mustafa), used as 林先生:
+https://opengameart.org/content/male-sprite-for-visual-novels
+Original files: mustafa0.png, mustafa2.png, mustafa1.png.
+Codel visual novel sprite, used as R-52:
+https://opengameart.org/content/codel-visual-novel-sprite
+Original files: Codel3.png, Codel5.png, Codel2.png.
+Both sets have been cropped, resized and encoded as transparent WebP.
 
 Background by DasBilligeAlien, Visual Novel Tutorial Set (2016).
 https://opengameart.org/content/visual-novel-tutorial-set
 Original file: VN_tutorial_assets_background.png. Converted to WebP.
-
-Both source packs are released under CC0 1.0 Universal.
-https://creativecommons.org/publicdomain/zero/1.0/
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

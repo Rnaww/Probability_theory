@@ -13,6 +13,8 @@ import { ask, experiment, fresh, hint, key, loadSession, log, type Session } fro
 import { assess, topics } from './host';
 import { firstDeal, matches, operations, prediction, type Operation } from './machine';
 import { cardLabel } from '../components/cardData';
+import { Clues, collectedClues } from './Clues';
+import { Prologue, type Opening } from './Prologue';
 import './mystery.css';
 
 type Actor = 'lin' | 'r52';
@@ -36,7 +38,7 @@ const scenes = [
   'ending',
 ] as const;
 type Scene = (typeof scenes)[number];
-type Overlay = 'menu' | 'notes' | 'credits' | 'cards' | 'reset' | null;
+type Overlay = 'menu' | 'notes' | 'credits' | 'cards' | 'reset' | 'clues' | null;
 type Choice = { title: string; action: () => void };
 const art = import.meta.env.BASE_URL + 'stage/';
 const answers = {
@@ -84,6 +86,7 @@ function Dialogue({
 export default function SealedCase() {
   const [s, set] = useState(loadSession),
     [scene, go] = useState<Scene>(() => resume(s)),
+    [opening, setOpening] = useState<Opening | null>('cover'),
     [overlay, show] = useState<Overlay>(null),
     [custom, write] = useState(''),
     [note, setNote] = useState(''),
@@ -105,6 +108,7 @@ export default function SealedCase() {
     line = '',
     speaker = 'R-52',
     choices: Choice[] = [];
+  const clues = collectedClues(s);
   const latest = s.entries.at(-1);
   function choice(title: string, action: () => void) {
     choices.push({ title, action });
@@ -149,6 +153,7 @@ export default function SealedCase() {
   }
   function reopen() {
     set(fresh());
+    setOpening('cover');
     go('envelope');
     show(null);
     write('');
@@ -312,7 +317,7 @@ export default function SealedCase() {
 
   return (
     <main
-      className={'novel mode-' + scene}
+      className={'novel ' + (opening ? 'show-opening' : 'mode-' + scene)}
       style={{ backgroundImage: 'url(' + art + 'room.webp)' }}
     >
       <div className="vn-light" />
@@ -322,79 +327,116 @@ export default function SealedCase() {
           随机性调查局
         </span>
         <div>
-          <button onClick={() => show('notes')}>
-            <BookOpen size={16} />
-            笔录
-          </button>
+          {!opening && (
+            <button
+              className="clue-toggle"
+              onClick={() => show('clues')}
+              aria-label={'调查手记，' + clues.length + ' 条线索'}
+            >
+              <BookOpen size={16} />
+              线索 {clues.length}
+            </button>
+          )}
+          {!opening && (
+            <button onClick={() => show('notes')}>
+              <BookOpen size={16} />
+              笔录
+            </button>
+          )}
           <button onClick={() => show('menu')} aria-label="游戏菜单">
             <Menu size={21} />
           </button>
         </div>
       </header>
-      <div className="vn-chapter">
-        <small>CASE 052</small>
-        <h1>未拆封的预言</h1>
-        <span>{scene === 'ending' ? '终幕 · 旧日重现' : locationName}</span>
-      </div>
-      <img
-        key={actor}
-        className={'vn-character ' + actor}
-        src={art + actor + '-' + face + '.webp'}
-        alt={speaker + '的立绘'}
-      />
-      <div className="vn-play">
-        <div className="vn-options" key={scene + '-' + s.entries.length}>
-          {choices.map(({ title, action }) => (
-            <button key={title} onClick={action}>
-              <span>{title}</span>
-              <ChevronRight size={16} />
-            </button>
-          ))}
-        </div>
-        <Dialogue speaker={speaker} text={line}>
-          {inputMode && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (scene === 'custom') question(custom.trim());
-                else {
-                  const result = assess(s.draft);
-                  if (result.complete) submit(s.draft);
-                  else failed(s.draft, result.feedback);
-                }
-              }}
-            >
-              <input
-                aria-label={scene === 'custom' ? '自由提问' : '我的解释'}
-                maxLength={scene === 'custom' ? 400 : 1200}
-                value={scene === 'custom' ? custom : s.draft}
-                onChange={(e) =>
-                  scene === 'custom' ? write(e.target.value) : set({ ...s, draft: e.target.value })
-                }
-                placeholder={scene === 'custom' ? '说出你想问的话…' : '写下你的完整推理…'}
-              />
-              <button
-                aria-label="说完了"
-                disabled={!(scene === 'custom' ? custom : s.draft).trim()}
-              >
-                <ArrowRight size={17} />
-              </button>
-            </form>
-          )}
-          <span className="vn-cue">
-            <ChevronDown size={15} />
-          </span>
-        </Dialogue>
-      </div>
+      {opening ? (
+        <Prologue
+          page={opening}
+          saved={s.opened}
+          read={() => setOpening('briefing')}
+          enter={() => setOpening(null)}
+        />
+      ) : (
+        <>
+          <div className="vn-chapter">
+            <small>CASE 052</small>
+            <h1>未拆封的预言</h1>
+            <span>{scene === 'ending' ? '终幕 · 旧日重现' : locationName}</span>
+          </div>
+          <img
+            key={actor}
+            className={'vn-character ' + actor}
+            src={art + actor + '-' + face + '.webp'}
+            alt={speaker + '的立绘'}
+          />
+          <div className="vn-play">
+            <div className="vn-options" key={scene + '-' + s.entries.length}>
+              {choices.map(({ title, action }) => (
+                <button key={title} onClick={action}>
+                  <span>{title}</span>
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+            </div>
+            <Dialogue speaker={speaker} text={line}>
+              {inputMode && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (scene === 'custom') question(custom.trim());
+                    else {
+                      const result = assess(s.draft);
+                      if (result.complete) submit(s.draft);
+                      else failed(s.draft, result.feedback);
+                    }
+                  }}
+                >
+                  <input
+                    aria-label={scene === 'custom' ? '自由提问' : '我的解释'}
+                    maxLength={scene === 'custom' ? 400 : 1200}
+                    value={scene === 'custom' ? custom : s.draft}
+                    onChange={(e) =>
+                      scene === 'custom'
+                        ? write(e.target.value)
+                        : set({ ...s, draft: e.target.value })
+                    }
+                    placeholder={scene === 'custom' ? '说出你想问的话…' : '写下你的完整推理…'}
+                  />
+                  <button
+                    aria-label="说完了"
+                    disabled={!(scene === 'custom' ? custom : s.draft).trim()}
+                  >
+                    <ArrowRight size={17} />
+                  </button>
+                </form>
+              )}
+              <span className="vn-cue">
+                <ChevronDown size={15} />
+              </span>
+            </Dialogue>
+          </div>
+          <aside className="desktop-clues">
+            <Clues clues={clues} />
+          </aside>
+        </>
+      )}
       {!storage && <p className="vn-storage">本次进度仅在当前页面保留</p>}
       <dialog className="vn-overlay" ref={dialog} onCancel={() => show(null)}>
         <button className="vn-close" aria-label="回到故事" onClick={() => show(null)}>
           <X size={20} />
         </button>
+        {overlay === 'clues' && <Clues clues={clues} />}
         {overlay === 'menu' && (
           <>
             <h2>暂停</h2>
             <button onClick={() => show(null)}>继续故事</button>
+            <button
+              onClick={() => {
+                setOpening('cover');
+                show(null);
+              }}
+            >
+              返回标题画面
+            </button>
             <button onClick={() => show('notes')}>调查笔录</button>
             <button onClick={() => show('credits')}>制作名单</button>
             <Link to="/archive">数学实验档案 ↗</Link>
@@ -403,7 +445,7 @@ export default function SealedCase() {
         )}
         {overlay === 'reset' && (
           <>
-            <h2>从信封交接处重来？</h2>
+            <h2>重新翻开这份案卷？</h2>
             <p>此次调查的对话与笔记将清空。</p>
             <button onClick={reopen}>确认重开</button>
             <button onClick={() => show(null)}>保留进度</button>
@@ -412,18 +454,22 @@ export default function SealedCase() {
         {overlay === 'credits' && (
           <>
             <h2>制作名单</h2>
-            <p>人物立绘　FALLiNG_AiR</p>
-            <a href="https://opengameart.org/content/visual-novel-character-sprite">
-              VIsual novel Character Sprite ↗
+            <p>人物立绘　LisadiKaprio</p>
+            <a href="https://opengameart.org/content/male-sprite-for-visual-novels">
+              Mustafa · 林先生 ↗
             </a>
+            <a href="https://opengameart.org/content/codel-visual-novel-sprite">Codel · R-52 ↗</a>
+            <p>
+              两组立绘按 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{' '}
+              使用，已裁边、缩放并转为 WebP。
+            </p>
             <p>演示室背景　DasBilligeAlien</p>
             <a href="https://opengameart.org/content/visual-novel-tutorial-set">
               Visual Novel Tutorial Set ↗
             </a>
             <p>
-              两组原作均采用{' '}
-              <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>
-              。本作裁切、缩放并转换为 WebP。
+              背景按 <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>{' '}
+              使用，已转为 WebP。
             </p>
           </>
         )}

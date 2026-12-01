@@ -5,12 +5,21 @@ test('play the witness and machine branches, resume mid-dialogue, solve by choos
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
   const choose = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await expect(page.locator('.speech')).toHaveCount(0);
+  await choose('翻开案卷');
+  await expect(page.getByRole('heading', { name: '最后一排的观众' })).toBeVisible();
+  await choose('走近牌桌');
   await expect(page.locator('.nametag')).toHaveText('林先生');
   await choose('接过信，等他发牌。');
   await expect(page.locator('.nametag')).toHaveText('R-52');
   await choose('望向林先生。');
   await choose('“今天，是你第一次来这里吗？”');
+  await choose('调查手记，2 条线索');
+  await expect(page.getByRole('dialog')).toContainText('签到簿上有林先生');
+  await page.keyboard.press('Escape');
   await page.reload();
+  await choose('重读序章');
+  await choose('回到调查进度');
   await expect(page.locator('.spoken')).toContainText('上周我也坐在这里');
   await choose('“能让我看看那张纸吗？”');
   await expect(page.locator('.spoken')).toContainText('日期是上周');
@@ -34,19 +43,25 @@ test('play the witness and machine branches, resume mid-dialogue, solve by choos
   await choose('回到故事');
   await choose('重新开始故事。');
   await choose('确认重开');
-  await expect(page.locator('.spoken')).toContainText('信是我写的');
+  await expect(page.getByRole('button', { name: '翻开案卷' })).toBeVisible();
 });
 test('local sprite art, credits and optional free questions', async ({ page }) => {
   await page.goto('./');
+  await page.getByText('翻开案卷').click();
+  await page.getByText('走近牌桌').click();
+  const book = page.getByRole('complementary').getByRole('region', { name: '调查手记' });
+  await expect(book).toBeVisible();
+  await expect(book.getByRole('listitem')).toHaveCount(0);
   const actor = page.locator('.vn-character');
   await expect
     .poll(() => actor.evaluate((n) => (n as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
   await page.getByRole('button', { name: '游戏菜单' }).click();
   await page.getByText('制作名单', { exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('FALLiNG_AiR');
+  await expect(page.getByRole('dialog')).toContainText('LisadiKaprio');
   await page.keyboard.press('Escape');
   await page.getByText('接过信，等他发牌。').click();
+  await expect(book.getByRole('listitem')).toHaveCount(1);
   await page.getByText('先问 R-52 当时的情况。').click();
   await page.getByText('“我还有一个问题……”').click();
   await page.getByLabel('自由提问').fill('他以前看过牌吗？');
@@ -54,4 +69,12 @@ test('local sprite art, credits and optional free questions', async ({ page }) =
   await expect(page.locator('.spoken')).toContainText('还是以前见过相同顺序');
   await page.getByRole('button', { name: '他拿过旧演示的记录吗？' }).click();
   await expect(page.locator('.spoken')).toContainText('完整出牌清单');
+  await expect(book.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button', { name: '“我还有个问题。”' }).click();
+  await page.getByLabel('自由提问').fill('他拿过旧演示的记录吗？');
+  await page.getByLabel('说完了').click();
+  await expect(book.getByRole('listitem')).toHaveCount(2);
+  await page.reload();
+  await page.getByRole('button', { name: '继续调查' }).click();
+  await expect(book.getByRole('listitem')).toHaveCount(2);
 });
