@@ -1,579 +1,494 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  ChevronDown,
   ChevronRight,
-  Feather,
-  FileText,
   Fingerprint,
-  FlaskConical,
-  Lightbulb,
-  MailOpen,
-  MessageCircle,
-  NotebookPen,
-  Printer,
-  Send,
-  Stamp,
+  Menu,
+  X,
 } from 'lucide-react';
-import { cardLabel } from '../components/cardData';
-import { ask, experiment, fresh, hint, key, loadSession } from './session';
+import { ask, experiment, fresh, hint, key, loadSession, log, type Session } from './session';
 import { assess, topics } from './host';
-import { matches, operations, prediction, type Operation } from './machine';
+import { firstDeal, matches, operations, prediction, type Operation } from './machine';
+import { cardLabel } from '../components/cardData';
 import './mystery.css';
 
-// Reveal a follow-up only after the player discovers the preceding fact.
-const leads = [
-  [
-    { label: '调查林先生', topic: 2 },
-    { label: '追查演示清单', topic: 3 },
+type Actor = 'lin' | 'r52';
+type Face = 'calm' | 'think' | 'react';
+const scenes = [
+  'envelope',
+  'open',
+  'hub',
+  'lin',
+  'receipt',
+  'contact',
+  'machine',
+  'lab',
+  'custom',
+  'reply',
+  'deduce',
+  'origin',
+  'cards',
+  'program',
+  'predict',
+  'ending',
+] as const;
+type Scene = (typeof scenes)[number];
+type Overlay = 'menu' | 'notes' | 'credits' | 'cards' | 'reset' | null;
+type Choice = { title: string; action: () => void };
+const art = import.meta.env.BASE_URL + 'stage/';
+const answers = {
+  origin: ['他抄下了旧演示的发牌清单。', '他临场记住了牌背。', '他等到发完牌才写信。'],
+  cards: ['两次都随便放入一副牌。', '启动时，牌都归回同样的顺序。', '只有顶牌被放回原位。'],
+  program: [
+    '每一轮都换了新的随机来源。',
+    '机器读到了信里的预测。',
+    '同一套程序，从相同的初值运行。',
   ],
-  [
-    { label: '检查封存', topic: 0 },
-    { label: '核实现场接触', topic: 1 },
-    { label: '调查同伙', topic: 9 },
-  ],
-  [
-    { label: '查看录像', topic: 8 },
-    { label: '查阅电源日志', topic: 5 },
-    { label: '核对进牌清单', topic: 6 },
-    { label: '对照程序日志', topic: 7 },
-  ],
-];
-const claims = [
-  [
-    '预测来自哪里？',
-    '林先生照抄了旧演示的完整清单',
-    '林先生只看见了今天的第一张牌',
-    '调查员在开封后填写了预测',
-  ],
-  [
-    '发牌前的牌是什么状态？',
-    '每次随手拿进不同顺序的牌',
-    '启动分拣使进牌顺序恢复一致',
-    '只固定了第一张和最后一张',
-  ],
-  [
-    '程序怎样决定洗牌动作？',
-    '每轮都重新抽取外部随机数',
-    '只按今天的日期选动作',
-    '从相同初值执行同一套洗牌规则',
-  ],
-];
-type Tab = '问答' | '现场' | '笔记';
-function DeckStrip({ deck }: { deck: number[] }) {
-  return (
-    <div className="strip">
-      {deck.slice(0, 5).map((v) => (
-        <span key={v} className={Math.floor(v / 13) % 2 ? 'rouge' : ''}>
-          {cardLabel(v)}
-        </span>
-      ))}
-      <em>…</em>
-    </div>
-  );
+};
+function resume(s: Session): Scene {
+  if (s.stage === 'closed') return 'ending';
+  if (s.stage === 'prediction') return 'predict';
+  try {
+    const node = JSON.parse(localStorage.getItem(key) ?? '{}').scene;
+    if (scenes.includes(node) && node !== 'ending' && node !== 'predict') return node;
+  } catch {
+    /* use progress below */
+  }
+  return s.opened ? 'hub' : 'envelope';
 }
-function Paper() {
+function Dialogue({
+  speaker,
+  text,
+  children,
+}: {
+  speaker: string;
+  text: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className="paper-scene" aria-hidden="true">
-      <div className="paper-slip">
-        <small>现场证物登记</small>
-        <b>林先生的预测</b>
+    <div className="speech" key={speaker + text}>
+      <div className="nametag">
         <i />
-        <i />
-        <i />
+        {speaker}
       </div>
-      <div className="envelope">
-        <span>调查员亲启</span>
-        <div className="wax">林</div>
+      <div className="spoken" aria-live="polite">
+        {text}
       </div>
-      <em>物证 A · 原件封存</em>
-    </div>
-  );
-}
-function Compare({ deck, opening = false }: { deck: number[]; opening?: boolean }) {
-  return (
-    <div className={'comparison ' + (opening ? 'opening' : '')}>
-      <div className="compare-grid">
-        {deck.map((v, i) => (
-          <div
-            key={i}
-            style={{ animationDelay: `${i * 20}ms` }}
-            className={v === prediction[i] ? 'match' : 'miss'}
-            title={`第 ${i + 1} 位，预测 ${cardLabel(prediction[i])}，实发 ${cardLabel(v)}`}
-          >
-            <small>{i + 1}</small>
-            <b>{cardLabel(prediction[i])}</b>
-            <b>{cardLabel(v)}</b>
-          </div>
-        ))}
-      </div>
-      <small>每格依次显示位置、信中预测、实际出牌。金色表示吻合。</small>
+      {children}
     </div>
   );
 }
 export default function SealedCase() {
   const [s, set] = useState(loadSession),
-    [tab, setTab] = useState<Tab>('问答'),
-    [input, setInput] = useState(''),
+    [scene, go] = useState<Scene>(() => resume(s)),
+    [overlay, show] = useState<Overlay>(null),
+    [custom, write] = useState(''),
     [note, setNote] = useState(''),
-    [submit, setSubmit] = useState(false),
-    [guide, setGuide] = useState(false),
-    [picks, setPicks] = useState(['', '', '']),
-    [feedback, setFeedback] = useState(''),
-    [controls, setControls] = useState(false),
-    [unfold, setUnfold] = useState(false),
-    [reset, setReset] = useState(false),
     [storage, setStorage] = useState(true);
-  const questions = leads.flatMap((path) => {
-    const lead = path.find((item) => !s.entries.some((e) => e.fact === topics[item.topic].fact));
-    return lead ? [[lead.label, topics[lead.topic].question]] : [];
-  });
-  const wall = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem(key, JSON.stringify({ ...s, scene }));
     } catch {
       setStorage(false);
     }
-  }, [s]);
+  }, [s, scene]);
   useEffect(() => {
-    if (wall.current) wall.current.scrollTop = wall.current.scrollHeight;
-  }, [s.entries.length, tab]);
-  function say(q: string) {
-    if (!q.trim()) return;
-    set((st) => ask(st, q.trim()));
-    setInput('');
-    setTab('问答');
+    if (overlay && !dialog.current?.open) dialog.current?.showModal();
+    else if (!overlay) dialog.current?.close();
+  }, [overlay]);
+  let actor: Actor = 'r52',
+    face: Face = 'calm',
+    line = '',
+    speaker = 'R-52',
+    choices: Choice[] = [];
+  const latest = s.entries.at(-1);
+  function choice(title: string, action: () => void) {
+    choices.push({ title, action });
+  }
+  function to(title: string, where: Scene) {
+    choice(title, () => go(where));
+  }
+  function talk(q: string, a: string, text: string, fact: string) {
+    set((st) => log(st, q, { label: a, text, fact }));
+  }
+  function question(q: string) {
+    set((st) => ask(st, q));
+    write('');
+    go('reply');
   }
   function run(op: Operation) {
     set((st) => experiment(st, op));
-    setUnfold(true);
-    setTab('现场');
+    go('reply');
   }
-  function jump(i: number) {
-    setTab('问答');
-    requestAnimationFrame(() => {
-      const el = document.getElementById('turn-' + i);
-      el?.focus();
-      el?.scrollIntoView({ block: 'nearest' });
-    });
+  function submit(explanation: string) {
+    set((st) => ({ ...st, explanation, stage: 'prediction' }));
+    go('predict');
   }
-  function check() {
-    const explanation = guide
-      ? picks.map((p, i) => claims[i][Number(p)]).join('。')
-      : s.draft.trim();
-    if (guide ? picks.join(',') !== '1,2,3' : !assess(explanation).complete) {
-      setFeedback(
-        guide ? '这三项目前不能同时解释案情。试试用实验排除一项。' : assess(explanation).feedback,
-      );
-      return;
-    }
-    set((st) => ({ ...st, stage: 'prediction', explanation }));
-    setFeedback('');
+  function failed(q: string, reason: string) {
+    set((st) => log(st, q, { label: '核查解释', text: reason }));
+    go('reply');
   }
   function verify(op: Operation) {
-    // All counterfactuals start from the same observed round, independent of sandbox history.
-    const outcome = experiment(
-      { ...s, machine: fresh().machine },
-      op,
-      '结案预测 · ' + operations[op],
-    );
-    if (matches(outcome.machine.deck) === 52) {
-      set({ ...outcome, stage: 'closed', verified: outcome.entries.at(-1)!.text });
-      setSubmit(false);
+    const next = experiment({ ...s, machine: firstDeal() }, op, '结案验证 · ' + operations[op]);
+    if (matches(next.machine.deck) === 52) {
+      set({ ...next, stage: 'closed', verified: next.entries.at(-1)!.text });
+      go('ending');
     } else {
-      set(outcome);
-      setFeedback(outcome.entries.at(-1)!.text + ' 请修正预测，或返回调查。');
+      set(
+        log(next, '核查预测', {
+          label: '重新预测',
+          text: next.entries.at(-1)!.text + ' 还要怎样操作，才能让整封信应验？',
+        }),
+      );
+      go('predict');
     }
   }
-  const facts = s.entries
-    .map((e, i) => ({ fact: e.fact, i }))
-    .filter((e, i, all) => e.fact && all.findIndex((x) => x.fact === e.fact) === i);
-  const notebook = (
-    <>
-      <h2>
-        <NotebookPen />
-        调查笔记
-      </h2>
-      <h3>已确认事实</h3>
-      {facts.length ? (
-        facts.map((e) => (
-          <button key={e.i} className="fact" onClick={() => jump(e.i)}>
-            {e.fact}
-            <small>查看第 {e.i + 1} 条笔录 ↗</small>
-          </button>
-        ))
-      ) : (
-        <p>问答和实验中确认的事实会记在这里。</p>
-      )}
-      <h3>我的猜想</h3>
-      {s.guesses.map((n, i) => (
-        <p className="guess" key={i}>
-          {n}
-        </p>
-      ))}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (note.trim()) {
-            set((st) => ({ ...st, guesses: [...st.guesses, note.trim()] }));
-            setNote('');
-          }
-        }}
-      >
-        <input
-          aria-label="我的猜想"
-          value={note}
-          maxLength={350}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="写下一个待验证的想法"
-        />
-        <button disabled={!note.trim()}>记下猜想</button>
-      </form>
-    </>
-  );
+  function reopen() {
+    set(fresh());
+    go('envelope');
+    show(null);
+    write('');
+    setNote('');
+  }
+  if (scene === 'envelope') {
+    actor = 'lin';
+    speaker = '林先生';
+    line = '信是我写的。现在交给你。等最后一张牌落下，你再拆开它。';
+    choice('接过信，等他发牌。', () => {
+      set((st) => ({ ...st, opened: true }));
+      go('open');
+    });
+  } else if (scene === 'open') {
+    face = 'react';
+    line = '黑桃七、梅花四……最后一张也对。你看，信封一直在你的手里。可他怎么连第五十二张都知道？';
+    to('望向林先生。', 'lin');
+    to('先问 R-52 当时的情况。', 'hub');
+    choice('亲手核对这 52 张牌。', () => show('cards'));
+  } else if (scene === 'hub') {
+    line = '林先生还在隔离线外，机器也留在原地。调查员，你想先和谁谈？';
+    to('“林先生，我想听你亲口说。”', 'lin');
+    to('“R-52，带我看发牌机。”', 'machine');
+    to('“我还有一个问题……”', 'custom');
+    to('“我想解释这封信。”', 'deduce');
+  } else if (scene === 'lin') {
+    actor = 'lin';
+    speaker = '林先生';
+    face = 'think';
+    line = '你可以搜我的口袋。但今天用的这副牌，我连一张都没摸过。你真正想问我的是什么？';
+    choice('“今天，是你第一次来这里吗？”', () => {
+      talk('今天是你第一次来吗？', '林先生', '上周我也坐在这里。你可以查签到簿。', topics[2].fact);
+      go('receipt');
+    });
+    choice('“当时你离牌桌有多近？”', () => {
+      talk('你离牌桌有多近？', '林先生', '我一直站在黄线外。', topics[1].fact);
+      go('contact');
+    });
+    to('转身去查机器。', 'machine');
+    to('说出我的推理。', 'deduce');
+  } else if (scene === 'receipt') {
+    actor = 'lin';
+    speaker = '林先生';
+    line = '上周我也坐在这里。散场时，大家都从打印机旁边拿走了一张纸。我那张一直留着。';
+    choice('“能让我看看那张纸吗？”', () => {
+      talk(
+        '能让我看看那张纸吗？',
+        '林先生',
+        '给你。日期是上周，五十二行全在。你要不要拿它跟信里的顺序比一比？',
+        topics[3].fact,
+      );
+      go('reply');
+    });
+    to('“两次演示之间，机器动过吗？”', 'machine');
+    to('回到调查现场。', 'hub');
+  } else if (scene === 'contact') {
+    actor = 'lin';
+    speaker = '林先生';
+    face = 'react';
+    line = '从这道黄线走到牌桌，要经过你和两台摄像机。你看录像，我一步也没有迈出去。';
+    choice('“我查的是信。有人换过它吗？”', () => question(topics[0].question));
+    choice('“那你以前来过这里吗？”', () => {
+      talk('那你以前来过这里吗？', '林先生', '上周我也来过。', topics[2].fact);
+      go('receipt');
+    });
+    to('去检查发牌机。', 'machine');
+  } else if (scene === 'machine') {
+    line =
+      '电源灯还亮着。按下发牌键，它会接着刚才那一轮继续；旁边的金属旋钮能让整台机器重新启动。你动哪一个？';
+    choice('按发牌键，让它再发一轮。', () => run('advance'));
+    choice('转动旋钮，完整重启。', () => run('restart'));
+    to('“我想换个条件再试。”', 'lab');
+    to('回到调查现场。', 'hub');
+  } else if (scene === 'lab') {
+    face = 'think';
+    line = '用这台副机。每次都从案发时的启动条件做对照，你可以单独改变其中一项。';
+    choice('只交换进牌的前两张。', () => run('input'));
+    choice('只更改程序的初值。', () => run('program'));
+    choice('恢复两项原始条件。', () => run('restore'));
+    to('先回去问人。', 'hub');
+  } else if (scene === 'custom') {
+    line = '你问吧。我会按案卷回答。想亲手试的话，也可以直接说你要机器做什么。';
+    if (s.hintsUsed < 3)
+      choice('“给我一点提示。”', () => {
+        set(hint);
+        go('reply');
+      });
+    to('回现场。', 'hub');
+  } else if (scene === 'reply') {
+    if (latest?.label === '林先生') {
+      actor = 'lin';
+      speaker = '林先生';
+      face = 'think';
+    }
+    line = latest?.text ?? '你想核实哪条线索？';
+    if (latest?.choices?.length) latest.choices.forEach((q) => choice(q, () => question(q)));
+    else if (latest?.label === '实验记录') {
+      choice('翻开预测，逐张对照。', () => show('cards'));
+      to('“再换一个条件。”', 'lab');
+    } else if (s.entries.some((e) => e.fact === topics[3].fact))
+      to('“试试机器，看旧记录何时应验。”', 'machine');
+    if (!latest?.choices?.length) to('“我还有个问题。”', 'custom');
+    to('回到调查现场。', 'hub');
+  } else if (scene === 'deduce') {
+    face = 'think';
+    line = '那就把我当成当时的观众。信从哪里来，为什么会应验？你可以逐句告诉我，也可以一口气讲完。';
+    to('“我从那封信说起。”', 'origin');
+    to('我想再查一查。', 'hub');
+  } else if (scene === 'origin' || scene === 'cards' || scene === 'program') {
+    line =
+      scene === 'origin'
+        ? '先说林先生。发牌还没开始，他依据什么写下五十二张牌？'
+        : scene === 'cards'
+          ? '好。他手里有上周的清单。可今天换了一副牌，机器拿到的起点怎样才能一样？'
+          : '进牌顺序对上了。洗牌时的每一步，又为什么会重演？';
+    const correct = { origin: 0, cards: 1, program: 2 }[scene];
+    answers[scene].forEach((label, i) =>
+      choice(label, () => {
+        if (i !== correct)
+          failed(
+            label,
+            {
+              origin: '信在装牌前就封好了。你还需要解释写信之前他拥有的信息。',
+              cards: '只保证顶牌的位置，解释不了另外五十一张。可以用副机换两张牌做个对照。',
+              program: '机器读不到信，也不会因为起始牌相同就必然做相同的交换。查一下启动日志。',
+            }[scene],
+          );
+        else if (scene === 'origin') go('cards');
+        else if (scene === 'cards') go('program');
+        else submit([answers.origin[0], answers.cards[1], answers.program[2]].join(''));
+      }),
+    );
+    to('返回现场核实。', 'hub');
+  } else if (scene === 'predict') {
+    line =
+      latest?.label === '重新预测'
+        ? latest.text
+        : '让我检验一下你的推理。把副机放回案发第一轮刚结束的时刻，你能让它再兑现一次预测吗？';
+    choice('接着发第二轮。', () => verify('advance'));
+    choice('只调换两张进牌。', () => verify('input'));
+    choice('完整重启，再发第一轮。', () => verify('restart'));
+    choice('暂缓结案。', () => {
+      set((st) => ({ ...st, stage: 'inquiry' }));
+      go('hub');
+    });
+  } else {
+    actor = 'lin';
+    speaker = '林先生';
+    face = 'react';
+    line = '现在你也能写出那封信了。我只是把上一次发生的事，原样写了下来。';
+    choice('翻阅结案笔录。', () => show('notes'));
+    choice('重新开始故事。', () => show('reset'));
+  }
+  const locationName =
+    scene === 'machine' || scene === 'lab' || scene === 'predict'
+      ? '演示室 · 操作台'
+      : actor === 'lin'
+        ? '演示室 · 隔离线外'
+        : '演示室 · 牌桌旁';
+  const inputMode = scene === 'deduce' || scene === 'custom';
+
   return (
-    <div className="mystery">
-      <header className="bureau">
-        <Link to="/">
-          <Fingerprint />
+    <main
+      className={'novel mode-' + scene}
+      style={{ backgroundImage: 'url(' + art + 'room.webp)' }}
+    >
+      <div className="vn-light" />
+      <header className="vn-hud">
+        <span>
+          <Fingerprint size={20} />
           随机性调查局
-        </Link>
-        <span>案件档案室</span>
-        <Link to="/archive">
-          数学实验档案 <BookOpen size={15} />
-        </Link>
+        </span>
+        <div>
+          <button onClick={() => show('notes')}>
+            <BookOpen size={16} />
+            笔录
+          </button>
+          <button onClick={() => show('menu')} aria-label="游戏菜单">
+            <Menu size={21} />
+          </button>
+        </div>
       </header>
-      <main>
-        {!storage && <p role="alert">当前浏览器无法保存进度，离开页面后可能需要重新调查。</p>}
-        {!s.opened ? (
-          <section className="dossier">
-            <div>
-              <small className="file-no">秘密案卷　/　CASE 052</small>
-              <h1>未拆封的预言</h1>
-              <p>
-                发牌之前，林先生交出了一封信。
-                <br />
-                最后一张牌落下，调查员才拆开封口。
-              </p>
-              <blockquote>
-                信里写着全部 52 张牌。
-                <br />
-                <strong>一张都没错。</strong>
-              </blockquote>
-              <p>
-                林先生没有碰过牌，没有偷看机器，也没有换过信。
-                <br />
-                他说：“我没有预知未来。”
-              </p>
-              <button className="gold" onClick={() => set((st) => ({ ...st, opened: true }))}>
-                <MailOpen size={18} />
-                开封核对，开始调查 <ArrowRight size={17} />
-              </button>
-            </div>
-            <Paper />
-          </section>
-        ) : s.stage === 'closed' ? (
-          <section className="recap">
-            <Stamp />
-            <small className="file-no">CASE 052　/　已结案</small>
-            <h1>那封信写的是过去。</h1>
-            <p>
-              林先生在上周演示后领到完整清单。这次启动，分拣槽把牌排回原序，软件也从同一个初值出发。相同的洗牌动作再走一遍，旧清单就成了今天的“预言”。
-            </p>
-            <h2>你的结案陈述</h2>
-            <blockquote>{s.explanation}</blockquote>
-            <h3>破案证据</h3>
-            {facts
-              .filter((f) => f.fact !== s.verified)
-              .slice(0, 5)
-              .map((f) => (
-                <p key={f.i}>{f.fact}</p>
-              ))}
-            <p>本次使用 {s.hintsUsed} 级提示。</p>
-            <h3>验证记录</h3>
-            <p>{s.verified}</p>
-            <DeckStrip deck={s.machine.deck} />
-            <details>
-              <summary>关键证据与提示记录（使用 {s.hintsUsed} 级提示）</summary>
-              {facts.map((f) => (
-                <p key={f.i}>{f.fact}</p>
-              ))}
-              {s.entries
-                .filter((e) => e.label === '提示')
-                .map((e, i) => (
-                  <p key={i}>{e.text}</p>
-                ))}
-            </details>
-            <details>
-              <summary>打开机器原理</summary>
-              <p>
-                程序从一个整数种子生成确定的数字序列，用这些数决定 Fisher–Yates
-                洗牌的交换位置。同样的交换作用在不同的起始牌序上，输出也会不同。
-              </p>
-              <p>
-                独立均匀洗牌命中预先指定顺序的概率是
-                1/52!。本案的两场演示共享起点，不能按独立抽样计算。32 位初值至多对应 2³²
-                种输出，这个限制针对本案的生成方式。
-              </p>
-              <Link to="/case003">探索种子与状态空间 →</Link>
-            </details>
-            <div className="actions">
-              <button onClick={() => window.print()}>
-                <Printer size={16} />
-                打印复盘
-              </button>
-              <button onClick={() => setReset(true)}>重新调查</button>
-            </div>
-            {reset && (
-              <div>
-                清除本案笔录并重新开始？{' '}
-                <button
-                  onClick={() => {
-                    set(fresh());
-                    setReset(false);
-                    setFeedback('');
-                    setPicks(['', '', '']);
-                    setGuide(false);
-                    setTab('问答');
-                    setControls(false);
-                    setUnfold(false);
-                    setInput('');
-                    setNote('');
-                  }}
-                >
-                  确认重开
-                </button>
-                <button onClick={() => setReset(false)}>取消</button>
-              </div>
-            )}
-          </section>
-        ) : (
-          <>
-            <div className="case-title">
-              <div>
-                <small className="file-no">CASE 052　/　现场调查</small>
-                <h1>未拆封的预言</h1>
-              </div>
+      <div className="vn-chapter">
+        <small>CASE 052</small>
+        <h1>未拆封的预言</h1>
+        <span>{scene === 'ending' ? '终幕 · 旧日重现' : locationName}</span>
+      </div>
+      <img
+        key={actor}
+        className={'vn-character ' + actor}
+        src={art + actor + '-' + face + '.webp'}
+        alt={speaker + '的立绘'}
+      />
+      <div className="vn-play">
+        <div className="vn-options" key={scene + '-' + s.entries.length}>
+          {choices.map(({ title, action }) => (
+            <button key={title} onClick={action}>
+              <span>{title}</span>
+              <ChevronRight size={16} />
+            </button>
+          ))}
+        </div>
+        <Dialogue speaker={speaker} text={line}>
+          {inputMode && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (scene === 'custom') question(custom.trim());
+                else {
+                  const result = assess(s.draft);
+                  if (result.complete) submit(s.draft);
+                  else failed(s.draft, result.feedback);
+                }
+              }}
+            >
+              <input
+                aria-label={scene === 'custom' ? '自由提问' : '我的解释'}
+                maxLength={scene === 'custom' ? 400 : 1200}
+                value={scene === 'custom' ? custom : s.draft}
+                onChange={(e) =>
+                  scene === 'custom' ? write(e.target.value) : set({ ...s, draft: e.target.value })
+                }
+                placeholder={scene === 'custom' ? '说出你想问的话…' : '写下你的完整推理…'}
+              />
               <button
-                onClick={() => {
-                  setSubmit(true);
-                  setFeedback('');
-                }}
+                aria-label="说完了"
+                disabled={!(scene === 'custom' ? custom : s.draft).trim()}
               >
-                <Feather size={16} />
-                提交我的解释
+                <ArrowRight size={17} />
               </button>
-            </div>
-            <nav className="mobile-tabs">
-              {(['问答', '现场', '笔记'] as const).map((t) => (
-                <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
-                  {t}
-                </button>
+            </form>
+          )}
+          <span className="vn-cue">
+            <ChevronDown size={15} />
+          </span>
+        </Dialogue>
+      </div>
+      {!storage && <p className="vn-storage">本次进度仅在当前页面保留</p>}
+      <dialog className="vn-overlay" ref={dialog} onCancel={() => show(null)}>
+        <button className="vn-close" aria-label="回到故事" onClick={() => show(null)}>
+          <X size={20} />
+        </button>
+        {overlay === 'menu' && (
+          <>
+            <h2>暂停</h2>
+            <button onClick={() => show(null)}>继续故事</button>
+            <button onClick={() => show('notes')}>调查笔录</button>
+            <button onClick={() => show('credits')}>制作名单</button>
+            <Link to="/archive">数学实验档案 ↗</Link>
+            <button onClick={() => show('reset')}>重新开始</button>
+          </>
+        )}
+        {overlay === 'reset' && (
+          <>
+            <h2>从信封交接处重来？</h2>
+            <p>此次调查的对话与笔记将清空。</p>
+            <button onClick={reopen}>确认重开</button>
+            <button onClick={() => show(null)}>保留进度</button>
+          </>
+        )}
+        {overlay === 'credits' && (
+          <>
+            <h2>制作名单</h2>
+            <p>人物立绘　FALLiNG_AiR</p>
+            <a href="https://opengameart.org/content/visual-novel-character-sprite">
+              VIsual novel Character Sprite ↗
+            </a>
+            <p>演示室背景　DasBilligeAlien</p>
+            <a href="https://opengameart.org/content/visual-novel-tutorial-set">
+              Visual Novel Tutorial Set ↗
+            </a>
+            <p>
+              两组原作均采用{' '}
+              <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>
+              。本作裁切、缩放并转换为 WebP。
+            </p>
+          </>
+        )}
+        {overlay === 'cards' && (
+          <>
+            <h2>信中的五十二张牌</h2>
+            <p>同位置吻合 {matches(s.machine.deck)} / 52。每格从上到下为位置、预测、实际出牌。</p>
+            <div className="vn-cards">
+              {s.machine.deck.map((v, i) => (
+                <div key={i} className={v === prediction[i] ? 'hit' : ''}>
+                  <small>{i + 1}</small>
+                  <b>{cardLabel(prediction[i])}</b>
+                  <b>{cardLabel(v)}</b>
+                </div>
               ))}
-            </nav>
-            <div className="workbench" data-tab={tab}>
-              <aside className="site-evidence">
-                <h2>
-                  <FileText />
-                  案发现场
-                </h2>
-                <h3>物证 A · 已拆封的信</h3>
-                <DeckStrip deck={prediction} />
-                <p>案发首轮逐位核对，{matches(fresh().machine.deck)} / 52 张吻合。</p>
-                <details open={!s.entries.length || undefined}>
-                  <summary>核对案发首轮</summary>
-                  <Compare deck={fresh().machine.deck} opening />
-                </details>
-                <h3>物证 B · 发牌机</h3>
-                <p>在现场副机上复现操作。每轮都会保存核对结果。</p>
-                <div className="lab-buttons">
-                  {(['advance', 'restart'] as const).map((op) => (
-                    <button key={op} onClick={() => run(op)}>
-                      {operations[op]}
-                      <ChevronRight size={14} />
-                    </button>
-                  ))}
-                </div>
-                <button className="link-btn" onClick={() => setControls((v) => !v)}>
-                  <FlaskConical size={14} />
-                  申请对照实验
-                </button>
-                {controls && (
-                  <div className="lab-buttons">
-                    <p>每次从案发启动条件出发，单独改变一项。</p>
-                    {(['input', 'program', 'restore'] as const).map((op) => (
-                      <button key={op} onClick={() => run(op)}>
-                        {operations[op]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {(unfold || s.entries.some((e) => e.label === '实验记录')) && (
-                  <section aria-live="polite">
-                    <h3>最新副机结果 · {matches(s.machine.deck)} / 52</h3>
-                    <Compare deck={s.machine.deck} />
-                  </section>
-                )}
-              </aside>
-              <section className="interview">
-                <h2>
-                  <MessageCircle />
-                  询问 R-52 <small>本案主持人</small>
-                </h2>
-                <div className="transcript" ref={wall}>
-                  <div className="host-note">
-                    “我刚核对完信里的 52 个位置，全中。你想先查什么？”
-                  </div>
-                  {s.entries.map((e, i) => (
-                    <article key={i} id={'turn-' + i} tabIndex={-1}>
-                      <small>调查员 · {String(i + 1).padStart(2, '0')}</small>
-                      <p>{e.question}</p>
-                      <div>
-                        <b>R-52　{e.label}</b>
-                        <p>{e.text}</p>
-                        {e.choices?.map((c) => (
-                          <button key={c} onClick={() => say(c)}>
-                            {c}
-                          </button>
-                        ))}
-                        {e.lab && (
-                          <button
-                            onClick={() => {
-                              setTab('现场');
-                              setControls(true);
-                              document
-                                .querySelector('.site-evidence')
-                                ?.scrollIntoView({ block: 'nearest' });
-                            }}
-                          >
-                            查看现场操作 ↗
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-                <div className="ask-box">
-                  <div className="prompt-chips">
-                    {questions.map(([label, q]) => (
-                      <button key={q} onClick={() => say(q)}>
-                        {label}
-                      </button>
-                    ))}
-                    <button disabled={s.hintsUsed === 3} onClick={() => set(hint)}>
-                      <Lightbulb size={13} />
-                      提示 {s.hintsUsed}/3
-                    </button>
-                  </div>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      say(input);
-                    }}
-                  >
-                    <input
-                      aria-label="向主持人提问"
-                      value={input}
-                      maxLength={400}
-                      onChange={(e) => setInput(e.target.value)}
-                      placeholder="输入你想核实的问题…"
-                    />
-                    <button className="gold" disabled={!input.trim()} aria-label="发送提问">
-                      <Send size={17} />
-                    </button>
-                  </form>
-                </div>
-              </section>
-              <aside className="notebook">{notebook}</aside>
             </div>
           </>
         )}
-        {(submit || s.stage === 'prediction') && s.stage !== 'closed' && (
-          <dialog
-            aria-label="结案陈述"
-            className="statement"
-            ref={(d) => {
-              if (d && !d.open) d.showModal();
-            }}
-            onCancel={(e) => {
-              e.preventDefault();
-              setSubmit(false);
-              set((st) => ({ ...st, stage: 'inquiry' }));
-            }}
-          >
-            <small className="file-no">结案陈述</small>
-            <h2>{s.stage === 'prediction' ? '验证你的预测' : '林先生究竟知道了什么？'}</h2>
-            {s.stage === 'prediction' ? (
+        {overlay === 'notes' && (
+          <>
+            <h2>{s.stage === 'closed' ? '结案笔录' : '调查笔录'}</h2>
+            {s.stage === 'closed' && (
               <>
-                <p>副机已回到案发首轮刚结束时。接下来哪项操作会再次命中信中全部 52 张牌？</p>
-                {(['advance', 'input', 'restart'] as const).map((op) => (
-                  <button key={op} onClick={() => verify(op)}>
-                    {operations[op]}
-                  </button>
-                ))}
-              </>
-            ) : (
-              <>
-                <p>解释那封信的来源，以及机器为什么能重现结果。</p>
-                <button
-                  onClick={() => {
-                    setGuide(!guide);
-                    setFeedback('');
-                  }}
-                >
-                  {guide ? '用自己的话解释' : '用三项判断组织解释'}
-                </button>
-                {guide ? (
-                  claims.map(([label, ...opts], i) => (
-                    <label key={label}>
-                      {label}
-                      <select
-                        value={picks[i]}
-                        onChange={(e) =>
-                          setPicks((p) => p.map((v, j) => (i === j ? e.target.value : v)))
-                        }
-                      >
-                        <option value="">请选择</option>
-                        {opts.map((v, j) => (
-                          <option value={j + 1} key={v}>
-                            {v}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))
-                ) : (
-                  <textarea
-                    aria-label="我的解释"
-                    maxLength={1200}
-                    value={s.draft}
-                    onChange={(e) => set((st) => ({ ...st, draft: e.target.value }))}
-                  />
-                )}
-                <button
-                  className="gold"
-                  disabled={guide ? picks.includes('') : !s.draft.trim()}
-                  onClick={check}
-                >
-                  提交解释并预测
-                </button>
+                <h3>那封信写的是过去</h3>
+                <p>{s.explanation}</p>
+                <p>{s.verified}</p>
+                <p>
+                  同样的进牌顺序、程序和初值，使 Fisher–Yates
+                  的交换过程逐步重演。两次输出共享起点，并非两次独立均匀抽样。
+                </p>
+                <button onClick={() => window.print()}>打印复盘</button>
               </>
             )}
-            {feedback && <p role="status">{feedback}</p>}
-            <button
-              onClick={() => {
-                setSubmit(false);
-                setFeedback('');
-                set((st) => ({ ...st, stage: 'inquiry' }));
+            {s.entries.length === 0 && <p>你核实的证词和实验结果将记在这里。</p>}
+            {s.entries.map((e, i) => (
+              <details key={i}>
+                <summary>{e.question}</summary>
+                <p>{e.text}</p>
+              </details>
+            ))}
+            <h3>我的猜想</h3>
+            {s.guesses.map((n, i) => (
+              <p key={i}>{n}</p>
+            ))}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (note.trim()) {
+                  set({ ...s, guesses: [...s.guesses, note.trim()] });
+                  setNote('');
+                }
               }}
             >
-              返回调查
-            </button>
-          </dialog>
+              <input
+                aria-label="我的猜想"
+                placeholder="记下猜想…"
+                maxLength={350}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <button disabled={!note.trim()}>记下</button>
+            </form>
+          </>
         )}
-      </main>
-    </div>
+      </dialog>
+    </main>
   );
 }
