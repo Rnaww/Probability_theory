@@ -1,38 +1,19 @@
 import { NotebookPen } from 'lucide-react';
-import type { Operation } from './machine';
+import { caseProgress } from './evidence';
 import type { Session } from './session';
 
-const experimentTitles: Record<Operation, string> = {
-  advance: '实验 · 不关机，再发一轮',
-  restart: '实验 · 关机后重新发牌',
-  input: '对照 · 调换头两张牌',
-  program: '对照 · 换一个起始数字',
-  restore: '对照 · 按演示时的设置重来',
-};
-
 export function collectedClues(session: Session) {
-  const facts = new Map<string, string>();
-  if (session.opened)
-    facts.set(
-      '发牌前，林先生把封好的信交给了你。发完牌你才拆信。第一张对第一行，第二张对第二行，一直对到第 52 行，全都对上了。',
-      '现场目击',
-    );
-  for (const entry of session.entries) {
-    if (typeof entry.fact === 'string' && !facts.has(entry.fact)) {
-      facts.set(
-        entry.fact,
-        entry.operation
-          ? experimentTitles[entry.operation]
-          : entry.label === '林先生'
-            ? '林先生的证词'
-            : '案卷核查',
-      );
-    }
-  }
-  return [...facts].reverse();
+  const evidence = caseProgress(session);
+  const clues = ['林先生一直在黄线外，没碰过今天的牌。'];
+  if (evidence.compared) clues.push('信在发牌前交到你手里，52 张牌的顺序全对。');
+  if (evidence.printout) clues.push('上周的出牌清单与这封信逐张相同。');
+  if (evidence.advanced && evidence.restarted)
+    clues.push('接着发第二轮，牌序变了。关机重开后的第一轮，整副牌又对上了。');
+  if (evidence.logs) clues.push('两场演示都是开机后第一轮，机器载入了同样的牌序和起始数字。');
+  return clues;
 }
 
-export function Clues({ clues }: { clues: ReturnType<typeof collectedClues> }) {
+export function Clues({ clues }: { clues: string[] }) {
   return (
     <section className="clue-book" aria-label="调查手记">
       <header>
@@ -40,18 +21,13 @@ export function Clues({ clues }: { clues: ReturnType<typeof collectedClues> }) {
         <h2>调查手记</h2>
         <span>{clues.length} 条</span>
       </header>
-      {clues.length ? (
-        <ol aria-label="已核实线索" tabIndex={0}>
-          {clues.map(([fact, source]) => (
-            <li key={fact}>
-              <small>{source}</small>
-              <p>{fact}</p>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="empty-book">等最后一张牌落下，再记下你的第一条发现。</p>
-      )}
+      <ol aria-label="已核实线索" tabIndex={0}>
+        {clues.map((fact) => (
+          <li key={fact}>
+            <p>{fact}</p>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

@@ -28,16 +28,13 @@ export function Prologue({
       </div>
       <div className="opening-copy">
         <small>{cover ? 'CASE 052' : '序章　／　演示开始前'}</small>
-        <h1 id="opening-title">{cover ? '未拆封的预言' : '最后一排的观众'}</h1>
+        <h1 id="opening-title">{cover ? '未拆封的预言' : '他没碰过这副牌'}</h1>
         {cover ? (
-          <p>机器还没发牌，林先生已经写下了最后一张。</p>
+          <p>他没碰过牌，却提前写对了机器发出的全部 52 张牌。</p>
         ) : (
-          <>
-            <p>你今天的任务很简单：陪同调查助理小禾，给一台自动发牌机的公开演示做见证。</p>
-            <p>
-              电源还没接通。最后一排，一名戴圆眼镜的青年起身，走到黄线前。他手里捏着一封信，封蜡已经干了。
-            </p>
-          </>
+          <p>
+            自动发牌机的公开演示开始前，你和小禾就在牌桌旁。整副牌都由工作人员装入机器，林先生一直站在黄线外。
+          </p>
         )}
         <div className="opening-actions">
           <button onClick={cover && !saved ? read : enter}>

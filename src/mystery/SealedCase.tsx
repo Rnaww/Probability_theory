@@ -7,15 +7,20 @@ import {
   ChevronRight,
   Fingerprint,
   Menu,
+  ClipboardList,
   X,
 } from 'lucide-react';
 import { ask, experiment, fresh, hint, key, loadSession, log, type Session } from './session';
 import { assess, topics } from './host';
-import { matches, operations, prediction, type Operation } from './machine';
-import { cardLabel } from '../components/cardData';
+import { firstDeal, matches, operate, operations, type Operation } from './machine';
+import { CardComparison } from './CardComparison';
+import { CaseDocuments, StartupRecords } from './CaseDocuments';
+import { DemoStage } from './DemoStage';
+import { bootLogs, caseProgress, checkedLetter, oldPrintout, tasks } from './evidence';
 import { Clues, collectedClues } from './Clues';
 import { Prologue, type Opening } from './Prologue';
 import './mystery.css';
+import './evidence.css';
 
 type Actor = 'lin' | 'xiaohe';
 type Face = 'calm' | 'think' | 'react';
@@ -23,10 +28,8 @@ const scenes = [
   'envelope',
   'deal',
   'open',
-  'hub',
   'lin',
-  'receipt',
-  'contact',
+  'records',
   'machine',
   'lab',
   'custom',
@@ -39,28 +42,58 @@ const scenes = [
   'ending',
 ] as const;
 type Scene = (typeof scenes)[number];
-type Overlay = 'menu' | 'notes' | 'credits' | 'cards' | 'reset' | 'clues' | null;
+type Overlay =
+  | 'menu'
+  | 'notes'
+  | 'credits'
+  | 'cards'
+  | 'files'
+  | 'printout'
+  | 'boot'
+  | 'task'
+  | 'new-task'
+  | 'reset'
+  | 'clues'
+  | null;
 type Choice = { title: string; action: () => void; done?: string };
 const art = import.meta.env.BASE_URL + 'stage/';
 const answers = {
-  origin: ['他抄下了旧演示的发牌清单。', '他临场记住了牌背。', '他等到发完牌才写信。'],
+  origin: ['上周的出牌清单', '今天的出牌记录', '两场演示的启动记录'],
   cards: ['两次都随便放入一副牌。', '启动时，牌都归回同样的顺序。', '只有顶牌被放回原位。'],
   program: [
     '每一轮都换了新的随机来源。',
     '机器读到了信里的预测。',
-    '同一套程序，从相同的初值运行。',
+    '同一套程序，从同一个数字开始。',
   ],
 };
 function resume(s: Session): Scene {
   if (s.stage === 'closed') return 'ending';
-  if (s.stage === 'prediction') return 'predict';
+  const progress = caseProgress(s);
+  let saved: Scene | undefined;
   try {
-    const node = JSON.parse(localStorage.getItem(key) ?? '{}').scene;
-    if (scenes.includes(node) && node !== 'ending' && node !== 'predict') return node;
+    saved = JSON.parse(localStorage.getItem(key) ?? '{}')?.scene;
   } catch {
-    /* use progress below */
+    /* Continue at the first unfinished task. */
   }
-  return s.opened ? 'hub' : 'envelope';
+  if (!s.opened) return saved === 'deal' ? 'deal' : 'envelope';
+  if (!progress.compared || saved === 'open') return 'open';
+  if (!progress.printout) return saved === 'records' ? 'records' : 'lin';
+  if (saved === 'records') return 'records';
+  if (!progress.logs) return 'machine';
+  if (s.stage === 'prediction') return 'predict';
+  return saved &&
+    scenes.includes(saved) &&
+    !['deal', 'envelope', 'open', 'lin', 'records', 'ending', 'predict'].includes(saved)
+    ? saved
+    : 'deduce';
+}
+function emphasize(line: string) {
+  // Brackets mark clues in scene dialogue; names and other copy stay unstyled.
+  return line
+    .split(/(【[^】]+】)/g)
+    .map((part, index) =>
+      part.startsWith('【') ? <mark key={index}>{part.slice(1, -1)}</mark> : part,
+    );
 }
 function Dialogue({
   speaker,
@@ -78,7 +111,7 @@ function Dialogue({
         {speaker}
       </div>
       <div className="spoken" aria-live="polite">
-        {text}
+        {emphasize(text)}
       </div>
       {children}
     </div>
@@ -92,6 +125,7 @@ export default function SealedCase() {
     [custom, write] = useState(''),
     [repeatNotice, notifyRepeat] = useState(''),
     [note, setNote] = useState(''),
+    [comparisonOp, compareOperation] = useState<Operation | null>(null),
     [storage, setStorage] = useState(true);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -111,6 +145,21 @@ export default function SealedCase() {
     speaker = '小禾',
     choices: Choice[] = [];
   const clues = collectedClues(s);
+  const progress = caseProgress(s);
+  const task =
+    !s.opened || s.stage === 'closed'
+      ? undefined
+      : scene === 'open'
+        ? tasks.compare
+        : scene === 'records' || !progress.printout
+          ? tasks.records
+          : scene === 'machine' || !progress.logs
+            ? tasks.machine
+            : tasks.conclusion;
+  const inspected = s.entries
+    .filter((entry) => entry.label === '已查看')
+    .map((entry) => entry.question);
+  const mainTestComplete = progress.advanced && progress.restarted;
   const latest = s.entries.at(-1);
   function choice(title: string, action: () => void, done?: string) {
     choices.push({ title, action, done });
@@ -131,17 +180,21 @@ export default function SealedCase() {
     const tried = s.entries.some((e) => e.question === '结案验证 · ' + operations[op]);
     choice(title, () => verify(op), tried ? '已验证' : undefined);
   }
-  function inspectPrintout() {
-    talk(
-      '能让我看看那张纸吗？',
-      '林先生',
-      '给。看右上角，日期是上周。第一列是出牌次序，第二列是花色和点数。你拿我的信从头往下对，一行都没差。',
-      topics[3].fact,
-    );
-    go('reply');
+  function unlock(where: Scene) {
+    go(where);
+    show('new-task');
   }
-  function talk(q: string, a: string, text: string, fact: string) {
-    set((st) => log(st, q, { label: a, text, fact }));
+  function fileEvidence(title: string, finding: string) {
+    set((st) => log(st, title, { label: '已收录', text: finding }));
+    show(null);
+  }
+  function viewCards(op: Operation | null) {
+    compareOperation(op);
+    show('cards');
+  }
+  function runMainTest(op: 'advance' | 'restart') {
+    set((st) => experiment(st, op));
+    viewCards(op);
   }
   function question(q: string) {
     const next = ask(s, q);
@@ -199,91 +252,60 @@ export default function SealedCase() {
   if (scene === 'envelope') {
     actor = 'lin';
     speaker = '林先生';
-    line = '我把这台机器待会儿要发的牌，一张一张写在信里了。你替我收着。等它发完，再拆。';
+    line = '我一直站在这道黄线外。等机器发完，你再开信。里面写了它待会儿要发的每一张牌。';
     to('接过密封的信。', 'deal');
   } else if (scene === 'deal') {
-    line = '最后一张牌滑出来了。我把出牌顺序记在了这张纸上。你手里的信还封着，现在拆开看看？';
-    choice('拆信，从第一行开始核对。', () => {
+    line =
+      '工作人员刚发完。林先生在发牌前就把信交给你，而且【从头到尾没碰过牌】。拆开信，拿我的出牌记录去对。';
+    choice('拆开信封。', () => {
       set((st) => ({ ...st, opened: true }));
-      go('open');
+      unlock('open');
     });
   } else if (scene === 'open') {
     face = 'react';
-    line =
-      '你念信，我看牌。第一张对，第二张也对……最后一张还是对的。信一直在你手上。他怎么能提前写对整副牌？';
-    to('望向林先生。', 'lin');
-    to('先问小禾当时的情况。', 'hub');
-    choice('亲手核对这 52 张牌。', () => show('cards'));
-  } else if (scene === 'hub') {
-    line = '林先生为什么敢提前写下这副牌？他还在黄线外。发牌机也在，你想先查哪边？';
-    to('去黄线边找林先生。', 'lin');
-    to('和小禾去看发牌机。', 'machine');
-    to('“我还有一个问题……”', 'custom');
-    to('“我想解释这封信。”', 'deduce');
+    line = progress.compared
+      ? '第 1、26、52 张都对，整张清单也是【52 张全中】。可他发牌前就写好了。这副牌的顺序，他从哪儿知道的？'
+      : '信上列了 52 张牌，连顺序都写了。我们拿今天的出牌记录并排看看。';
+    choice(
+      '核对信和今天的出牌记录。',
+      () => viewCards(null),
+      progress.compared ? '已核对' : undefined,
+    );
+    if (progress.compared) to('拿着信去问林先生。', 'lin');
   } else if (scene === 'lin') {
     actor = 'lin';
     speaker = '林先生';
     face = 'think';
-    line = '我把信递给你之后，就一直站在黄线外。你想问当时的事，还是问我怎么写的信？';
-    choice(
-      '“今天，是你第一次来这里吗？”',
-      () => {
-        talk(
-          '今天是你第一次来吗？',
-          '林先生',
-          '上周我也坐在这里。你可以查签到簿。',
-          topics[2].fact,
-        );
-        go('receipt');
-      },
-      known(topics[2].fact),
-    );
-    choice(
-      '“当时你离牌桌有多近？”',
-      () => {
-        talk('你离牌桌有多近？', '林先生', '我一直站在黄线外。', topics[1].fact);
-        go('contact');
-      },
-      known(topics[1].fact),
-    );
-    if (known(topics[2].fact))
-      choice('“请给我看上周的清单。”', inspectPrintout, known(topics[3].fact));
-    to('转身去查机器。', 'machine');
-    to('说出我的推理。', 'deduce');
-  } else if (scene === 'receipt') {
-    actor = 'lin';
-    speaker = '林先生';
-    line = '上周我也坐在这里。散场时，大家都从打印机旁边拿走了一张纸。我那张一直留着。';
-    choice('“能让我看看那张纸吗？”', inspectPrintout, known(topics[3].fact));
-    choice('查两场演示的开机记录。', () => question(topics[5].question), known(topics[5].fact));
-    to('回到调查现场。', 'hub');
-  } else if (scene === 'contact') {
-    actor = 'lin';
-    speaker = '林先生';
-    face = 'react';
-    line = '从这道黄线走到牌桌，要经过你和两台摄像机。你看录像，我一步也没有迈出去。';
-    choice(
-      '“我查的是信。有人换过它吗？”',
-      () => question(topics[0].question),
-      known(topics[0].fact),
-    );
-    choice(
-      '“那你以前来过这里吗？”',
-      () => {
-        talk('那你以前来过这里吗？', '林先生', '上周我也来过。', topics[2].fact);
-        go('receipt');
-      },
-      known(topics[2].fact),
-    );
-    to('去检查发牌机。', 'machine');
-  } else if (scene === 'machine') {
     line =
-      '我们用演示结束时的记录做个对照。假如当时接着发第二轮，或者关机后重新发第一轮，哪一次还能对上这封信？';
-    testMachine('按发牌键，让它再发一轮。', 'advance');
-    testMachine('转动旋钮，完整重启。', 'restart');
-    choice('查两场演示的开机记录。', () => question(topics[5].question), known(topics[5].fact));
-    to('去副机上试试不同的设置。', 'lab');
-    to('回到调查现场。', 'hub');
+      '你们宣传说这台机器【每次开机都会洗出新的顺序】。上周我也来看过，散场时带走了一袋资料。你们找找看。';
+    choice('接过上周的资料袋。', () => unlock('records'));
+  } else if (scene === 'records') {
+    line = progress.printout
+      ? '上周的清单和信【一行都没差】。他有东西可以抄了。可机器今天为什么又发了同一副？'
+      : '袋子里有三样东西。找一份能告诉我们上周每一张牌是什么的记录。';
+    choice('翻查上周的资料袋。', () => show('files'), progress.printout ? '已收录' : undefined);
+    if (progress.printout) choice('去台上验证发牌机。', () => unlock('machine'));
+  } else if (scene === 'machine') {
+    line = progress.logs
+      ? '这台机器每次通电都会【把牌归回原序】，程序也【从同一个数字开始】。只接着发，机器会沿用上轮结束时的状态。上周和今天恰好都是开机后的第一轮。'
+      : mainTestComplete
+        ? '只接着发，牌序就变了。关机再开却【整副牌又对上了】。开机到底恢复了什么？去查两场演示的启动记录。'
+        : '林先生听到的是“每次开机都不同”。我们分别试【保持通电】和【关机再开】，看看哪种会重现信里的顺序。';
+    choice(
+      '保持通电，接着发第二轮。',
+      () => runMainTest('advance'),
+      progress.advanced ? '已实验' : undefined,
+    );
+    choice(
+      '关机重开，再发第一轮。',
+      () => runMainTest('restart'),
+      progress.restarted ? '已实验' : undefined,
+    );
+    if (mainTestComplete) {
+      choice('查两场演示的启动记录。', () => show('boot'), progress.logs ? '已收录' : undefined);
+      choice('重看两次发牌结果。', () => viewCards('advance'));
+    }
+    if (progress.logs) choice('把证据拼起来。', () => unlock('deduce'));
   } else if (scene === 'lab') {
     face = 'think';
     line =
@@ -292,7 +314,7 @@ export default function SealedCase() {
     testMachine('只换程序起步时的数字。', 'program');
     testMachine('照演示时的牌序和数字再洗一次。', 'restore');
     to('回到发牌机旁。', 'machine');
-    to('回到调查现场。', 'hub');
+    to('回到推理。', 'deduce');
   } else if (scene === 'custom') {
     line = repeatNotice || '你想核实什么？可以问我“他碰过牌吗”，也可以让我“试试重启机器”。';
     if (s.hintsUsed < 3)
@@ -300,7 +322,7 @@ export default function SealedCase() {
         set(hint);
         go('reply');
       });
-    to('回现场。', 'hub');
+    to('回到推理。', 'deduce');
   } else if (scene === 'reply') {
     if (latest?.label === '林先生') {
       actor = 'lin';
@@ -314,24 +336,24 @@ export default function SealedCase() {
         choice(q, () => question(q), topic && known(topic.fact));
       });
     else if (latest?.label === '实验记录') {
-      choice('翻开预测，逐张对照。', () => show('cards'));
+      choice('翻开预测，逐张对照。', () => viewCards(null));
       to('回到发牌机旁。', 'machine');
       to('“再换一个条件。”', 'lab');
-    } else if (s.entries.some((e) => e.fact === topics[3].fact))
-      to('去发牌机旁做个对照。', 'machine');
+    }
     if (!latest?.choices?.length) to('“我还有个问题。”', 'custom');
-    to('回到调查现场。', 'hub');
+    to('回到推理。', 'deduce');
   } else if (scene === 'deduce') {
     face = 'think';
     line =
-      '我有两个疑问。他写信时参考了什么？他凭什么知道今天还会发出同样的牌？你可以先说第一件，也可以把整个经过写给我。';
+      '林先生说他没碰过牌。手记里现在有证据，能说明【他从哪儿知道顺序】，也能说明【机器为什么照样发出来】。你先说哪份证据能解释信的来源。';
     if (s.deductionStep >= 3) choice('去验证我的推理。', () => submit(s.explanation));
     else
       to(
         s.deductionStep ? '接着说刚才的推理。' : '“我从那封信说起。”',
         (['origin', 'cards', 'program'] as const)[s.deductionStep],
       );
-    to('我想再查一查。', 'hub');
+    to('向小禾提问。', 'custom');
+    to('在副机上单独改一项设置。', 'lab');
   } else if (scene === 'origin' || scene === 'cards' || scene === 'program') {
     const rejection =
       latest?.label === '核查解释' && answers[scene].includes(latest.question)
@@ -340,7 +362,7 @@ export default function SealedCase() {
     line =
       rejection +
       (scene === 'origin'
-        ? '先说林先生。发牌还没开始，他依据什么写下五十二张牌？'
+        ? '哪份证据能证明林先生在今天发牌前，就能查到这 52 张牌的顺序？'
         : scene === 'cards'
           ? '好。他手里有上周的清单。可到了今天，机器开始洗牌前，两副牌的顺序有什么关系？'
           : '进牌顺序对上了。洗牌时的每一步，又为什么会重演？');
@@ -354,7 +376,7 @@ export default function SealedCase() {
               log(st, label, {
                 label: '核查解释',
                 text: {
-                  origin: '信是在装牌前封好的。想想林先生以前看过什么。',
+                  origin: '这份资料解释不了他在今天发牌前从哪儿知道牌序。想想他上周带走了什么。',
                   cards: '信上写了整副牌。只知道一张的位置，还解释不了其余的牌。',
                   program: '再看开机记录：机器里没有读信的装置，两次启动时程序读到的是同一个数字。',
                 }[scene],
@@ -363,14 +385,17 @@ export default function SealedCase() {
           else if (scene === 'origin' || scene === 'cards') {
             set((st) => ({ ...st, deductionStep: scene === 'origin' ? 1 : 2 }));
             go(scene === 'origin' ? 'cards' : 'program');
-          } else submit([answers.origin[0], answers.cards[1], answers.program[2]].join(''));
+          } else
+            submit(
+              '林先生抄了上周的出牌清单。两场演示开机时，机器收到了同样的牌序，程序也从同一个数字开始。',
+            );
         },
         s.entries.some((e) => e.label === '核查解释' && e.question === label)
           ? '已排除'
           : undefined,
       ),
     );
-    to('返回现场核实。', 'hub');
+    to('回到推理。', 'deduce');
   } else if (scene === 'predict') {
     line =
       latest?.label === '重新预测'
@@ -381,7 +406,7 @@ export default function SealedCase() {
     verdictTest('完整重启，再发第一轮。', 'restart');
     choice('暂缓结案。', () => {
       set((st) => ({ ...st, stage: 'inquiry' }));
-      go('hub');
+      go('deduce');
     });
   } else {
     actor = 'lin';
@@ -401,17 +426,21 @@ export default function SealedCase() {
   const inputMode = scene === 'deduce' || scene === 'custom';
 
   return (
-    <main
-      className={'novel ' + (opening ? 'show-opening' : 'mode-' + scene)}
-      style={{ backgroundImage: 'url(' + art + 'room.webp)' }}
-    >
+    <main className={'novel ' + (opening ? 'show-opening' : 'mode-' + scene)}>
+      <DemoStage />
       <div className="vn-light" />
       <header className="vn-hud">
-        <span>
+        <span className="bureau-brand">
           <Fingerprint size={20} />
-          随机性调查局
+          <span>随机性调查局</span>
         </span>
         <div>
+          {!opening && task && (
+            <button className="task-toggle" onClick={() => show('task')}>
+              <ClipboardList size={16} />
+              <span>当前任务</span>
+            </button>
+          )}
           {!opening && (
             <button
               className="clue-toggle"
@@ -506,7 +535,25 @@ export default function SealedCase() {
         </>
       )}
       {!storage && <p className="vn-storage">本次进度仅在当前页面保留</p>}
-      <dialog className="vn-overlay" ref={dialog} onCancel={() => show(null)}>
+      <dialog
+        className={
+          'vn-overlay' +
+          (overlay === 'cards' || overlay === 'printout'
+            ? ' comparison-overlay'
+            : overlay === 'new-task'
+              ? ' task-intro'
+              : '')
+        }
+        ref={dialog}
+        onCancel={() => show(null)}
+        aria-labelledby={
+          overlay === 'task' || overlay === 'new-task'
+            ? 'task-heading'
+            : ['cards', 'files', 'printout', 'boot'].includes(overlay ?? '')
+              ? 'evidence-title'
+              : undefined
+        }
+      >
         <button className="vn-close" aria-label="回到故事" onClick={() => show(null)}>
           <X size={20} />
         </button>
@@ -543,33 +590,96 @@ export default function SealedCase() {
             <p>人物插画　Pablo Stanley</p>
             <a href="https://www.dicebear.com/styles/avataaars/">Avataaars · 人物素材与许可 ↗</a>
             <p>林先生和小禾的造型选自同一套免费插画，按角色搭配了服装、配色和表情。</p>
-            <p>演示室背景　DasBilligeAlien</p>
-            <a href="https://opengameart.org/content/visual-novel-tutorial-set">
-              Visual Novel Tutorial Set ↗
-            </a>
-            <p>
-              背景按 <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>{' '}
-              使用，已转为 WebP。
-            </p>
           </>
+        )}
+        {(overlay === 'new-task' || overlay === 'task') && task && (
+          <section className="task-briefing">
+            <small>
+              {overlay === 'new-task' ? '新任务' : '当前任务'} · {task.number} / 04
+            </small>
+            <h2 id="task-heading">{task.title}</h2>
+            <p>{task.goal}</p>
+            <button onClick={() => show(null)}>
+              {overlay === 'new-task' ? '开始调查' : '返回现场'}
+            </button>
+          </section>
         )}
         {overlay === 'cards' && (
           <>
-            <h2>信中的五十二张牌</h2>
-            <p>
-              每格是一次出牌。上面是信里写的牌，下面是机器实际发的牌。52 个位置中有{' '}
-              {matches(s.machine.deck)} 个对上了。
-            </p>
-            <div className="vn-cards">
-              {s.machine.deck.map((v, i) => (
-                <div key={i} className={v === prediction[i] ? 'hit' : ''}>
-                  <small>{i + 1}</small>
-                  <b>{cardLabel(prediction[i])}</b>
-                  <b>{cardLabel(v)}</b>
-                </div>
-              ))}
-            </div>
+            <CardComparison
+              deck={
+                comparisonOp
+                  ? operate(comparisonOp, firstDeal()).deck
+                  : scene === 'reply'
+                    ? s.machine.deck
+                    : firstDeal().deck
+              }
+              source={
+                comparisonOp === 'advance'
+                  ? '接着发第二轮'
+                  : comparisonOp === 'restart'
+                    ? '重开后的第一轮'
+                    : '机器发的牌'
+              }
+              checked={scene === 'open' ? s.checkedCards : undefined}
+              onCheck={
+                scene === 'open' && !progress.compared
+                  ? (position) =>
+                      set((st) =>
+                        st.checkedCards.includes(position)
+                          ? st
+                          : { ...st, checkedCards: [...st.checkedCards, position] },
+                      )
+                  : undefined
+              }
+              onComplete={
+                scene === 'open' && !progress.compared
+                  ? () =>
+                      fileEvidence(checkedLetter, '发牌前交到手里的信，与今天的出牌顺序完全相同。')
+                  : undefined
+              }
+            />
+            {scene === 'machine' && mainTestComplete && (
+              <div className="comparison-switch">
+                <button
+                  onClick={() => compareOperation('advance')}
+                  aria-pressed={comparisonOp === 'advance'}
+                >
+                  接着发第二轮
+                </button>
+                <button
+                  onClick={() => compareOperation('restart')}
+                  aria-pressed={comparisonOp === 'restart'}
+                >
+                  重开后的第一轮
+                </button>
+              </div>
+            )}
           </>
+        )}
+        {overlay === 'files' && (
+          <CaseDocuments
+            inspected={inspected}
+            open={(id) => {
+              if (id === 'printout') show('printout');
+              else set((st) => log(st, id, { label: '已查看', text: '这份资料没有出牌顺序。' }));
+            }}
+          />
+        )}
+        {overlay === 'printout' && (
+          <CardComparison
+            deck={firstDeal().deck}
+            source="上周清单"
+            submitLabel="收录清单"
+            onComplete={() => fileEvidence(oldPrintout, '上周的出牌清单与这封信逐张相同。')}
+          />
+        )}
+        {overlay === 'boot' && (
+          <StartupRecords
+            submit={() =>
+              fileEvidence(bootLogs, '两场演示的第一轮都从同一副初始牌序和同一个程序数字开始。')
+            }
+          />
         )}
         {overlay === 'notes' && (
           <>
@@ -586,12 +696,14 @@ export default function SealedCase() {
               </>
             )}
             {s.entries.length === 0 && <p>你核实的证词和实验结果将记在这里。</p>}
-            {s.entries.map((e, i) => (
-              <details key={i}>
-                <summary>{e.question}</summary>
-                <p>{e.text}</p>
-              </details>
-            ))}
+            {s.entries
+              .filter((e) => e.label !== '已查看')
+              .map((e, i) => (
+                <details key={i}>
+                  <summary>{e.question}</summary>
+                  <p>{e.text}</p>
+                </details>
+              ))}
             <h3>我的猜想</h3>
             {s.guesses.map((n, i) => (
               <p key={i}>{n}</p>

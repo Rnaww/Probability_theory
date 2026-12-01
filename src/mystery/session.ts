@@ -16,6 +16,7 @@ export interface Entry extends Reply {
 }
 export interface Session {
   opened: boolean;
+  checkedCards: number[];
   deductionStep: number;
   entries: Entry[];
   guesses: string[];
@@ -28,6 +29,7 @@ export interface Session {
 }
 export const fresh = (): Session => ({
   opened: false,
+  checkedCards: [],
   deductionStep: 0,
   entries: [],
   guesses: [],
@@ -87,7 +89,15 @@ export function loadSession(): Session {
           if (e.label === '重新预测') e.text = e.text.replace(old, finding);
         }
       }
-      return { ...x, deductionStep: [1, 2, 3].includes(x.deductionStep) ? x.deductionStep : 0 };
+      return {
+        ...x,
+        checkedCards: Array.isArray(x.checkedCards)
+          ? x.checkedCards.filter(
+              (position: unknown) => position === 0 || position === 25 || position === 51,
+            )
+          : [],
+        deductionStep: [1, 2, 3].includes(x.deductionStep) ? x.deductionStep : 0,
+      };
     }
   } catch {
     /* A corrupt or unavailable save starts a new file. */
@@ -125,7 +135,8 @@ export function ask(s: Session, q: string): Session {
     });
   const request = /试|申请|实验|请|我要|帮我|看看|运行一下/;
   if (request.test(q) && !/吗|是不是|是否|不要|不想|别|不用|不重启/.test(q)) {
-    if (/(?:改变|更改|换|调整).*(?:初值|参数|种子|起始数字|起步时的数字)/.test(q)) return experiment(s, 'program', q);
+    if (/(?:改变|更改|换|调整).*(?:初值|参数|种子|起始数字|起步时的数字)/.test(q))
+      return experiment(s, 'program', q);
     if (/(?:改变|更改|交换|对调|调整).*(?:进牌|牌序|前两张)/.test(q))
       return experiment(s, 'input', q);
     if (/恢复.*(?:条件|原样)/.test(q)) return experiment(s, 'restore', q);

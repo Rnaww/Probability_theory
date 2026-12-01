@@ -1,101 +1,131 @@
-import { expect, test } from '@playwright/test';
-test('play the witness and machine branches, resume mid-dialogue, solve by choosing lines', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+import { expect, test, type Page } from '@playwright/test';
+
+const picker = (page: Page) => (name: string) =>
+  page.getByRole('button', { name, exact: true }).click();
+
+async function begin(page: Page) {
   await page.goto('./');
-  const choose = (name: string) => page.getByRole('button', { name, exact: true }).click();
-  await expect(page.locator('.speech')).toHaveCount(0);
-  await choose('翻开案卷');
-  await expect(page.getByRole('heading', { name: '最后一排的观众' })).toBeVisible();
-  await choose('走近牌桌');
-  await expect(page.locator('.nametag')).toHaveText('林先生');
-  await choose('接过密封的信。');
-  await choose('拆信，从第一行开始核对。');
-  await expect(page.locator('.nametag')).toHaveText('小禾');
-  await choose('望向林先生。');
-  await choose('“今天，是你第一次来这里吗？”');
-  await choose('调查手记，2 条线索');
-  await expect(page.getByRole('dialog')).toContainText('签到簿上有林先生');
+  const pick = picker(page);
+  await pick('翻开案卷');
+  await expect(page.getByRole('heading', { name: '他没碰过这副牌' })).toBeVisible();
+  await pick('走近牌桌');
+  await pick('接过密封的信。');
+  await pick('拆开信封。');
+}
+
+async function compareLetter(page: Page) {
+  const pick = picker(page);
+  await pick('核对信和今天的出牌记录。');
+  await expect(page.getByRole('button', { name: '提交核对结果' })).toBeDisabled();
+  for (const position of [1, 26, 52]) {
+    await page.getByRole('button', { name: new RegExp(`^第 ${position} 张，`) }).click();
+  }
+  await pick('提交核对结果');
+}
+
+async function openArchive(page: Page) {
+  const pick = picker(page);
+  await pick('拿着信去问林先生。');
+  await pick('接过上周的资料袋。');
+  await expect(page.getByRole('dialog')).toContainText('找出预测的来源');
+  await pick('开始调查');
+  await pick('翻查上周的资料袋。');
+}
+
+test('complete the evidence tasks, resume progress and test the deduction', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pick = picker(page);
+  await begin(page);
+  await expect(page.getByRole('dialog')).toContainText('新任务');
+  expect(await page.getByRole('dialog').evaluate((dialog) => dialog.clientWidth)).toBe(390);
+  await pick('开始调查');
+  await pick('当前任务');
+  await expect(page.getByRole('dialog')).toContainText('核对密封信');
+  await pick('返回现场');
+  await expect(page.getByRole('button', { name: '拿着信去问林先生。' })).toHaveCount(0);
+  await compareLetter(page);
+  await expect(page.getByRole('button', { name: /今天的出牌记录.*已核对/ })).toBeDisabled();
+  await openArchive(page);
+  const ticket = page.getByRole('button', { name: /上周 · 观众入场券/ });
+  await ticket.click();
+  await expect(ticket).toBeDisabled();
   await page.keyboard.press('Escape');
   await page.reload();
-  await choose('重读序章');
-  await choose('回到调查进度');
-  await expect(page.locator('.spoken')).toContainText('上周我也坐在这里');
-  await choose('“能让我看看那张纸吗？”');
-  await expect(page.locator('.spoken')).toContainText('日期是上周');
-  await choose('去发牌机旁做个对照。');
-  await choose('按发牌键，让它再发一轮。');
-  await expect(page.locator('.spoken')).toContainText('没有一张出现在信里写的位置');
-  await choose('回到发牌机旁。');
-  await expect(page.getByRole('button', { name: /按发牌键.*已实验/ })).toBeDisabled();
-  await choose('转动旋钮，完整重启。');
-  await expect(page.locator('.spoken')).toContainText('从第一张到最后一张，都和信里写的一样');
-  await choose('翻开预测，逐张对照。');
-  await expect(page.locator('.vn-cards>div')).toHaveCount(52);
-  await choose('回到故事');
-  await choose('回到调查现场。');
-  await choose('去黄线边找林先生。');
-  await expect(page.getByRole('button', { name: /第一次来这里.*已核实/ })).toBeDisabled();
-  await expect(page.getByRole('button', { name: /上周的清单.*已核实/ })).toBeDisabled();
-  await choose('说出我的推理。');
-  await choose('“我从那封信说起。”');
-  await choose('他等到发完牌才写信。');
-  await expect(page.getByRole('button', { name: /发完牌才写信.*已排除/ })).toBeDisabled();
-  await choose('他抄下了旧演示的发牌清单。');
-  await choose('启动时，牌都归回同样的顺序。');
-  await choose('同一套程序，从相同的初值运行。');
-  await choose('只调换两张进牌。');
-  await expect(page.locator('.spoken')).toContainText(
-    '50 张牌的位置和信里写的一样，另外 2 张的位置变了',
+  await pick('继续调查');
+  await pick('翻查上周的资料袋。');
+  await expect(ticket).toBeDisabled();
+  await page.getByRole('button', { name: /发牌机打印件/ }).click();
+  await expect(page.getByRole('list', { name: '52 个出牌位置' }).getByRole('listitem')).toHaveCount(
+    52,
   );
+  await expect(page.getByRole('dialog')).toContainText('52 / 52 个位置相同');
+  await pick('收录清单');
+  await expect(page.getByRole('button', { name: /资料袋.*已收录/ })).toBeDisabled();
+  await pick('去台上验证发牌机。');
+  await expect(page.getByRole('dialog')).toContainText('查明机器何时重复');
+  await pick('开始调查');
+  await expect(page.getByRole('button', { name: '把证据拼起来。' })).toHaveCount(0);
+  await pick('保持通电，接着发第二轮。');
+  await expect(page.getByRole('dialog')).toContainText('0 / 52 个位置相同');
+  await pick('回到故事');
+  await expect(page.getByRole('button', { name: /接着发第二轮.*已实验/ })).toBeDisabled();
+  await pick('关机重开，再发第一轮。');
+  await expect(page.getByRole('dialog')).toContainText('52 / 52 个位置相同');
+  await pick('接着发第二轮');
+  await expect(page.getByRole('dialog')).toContainText('0 / 52 个位置相同');
+  await pick('回到故事');
+  await expect(page.locator('.spoken mark')).toContainText('整副牌又对上了');
+  await expect(page.getByRole('button', { name: '把证据拼起来。' })).toHaveCount(0);
+  await pick('查两场演示的启动记录。');
+  await expect(page.getByRole('table')).toContainText('520052');
+  await pick('收录启动记录');
+  await expect(page.getByRole('button', { name: /启动记录.*已收录/ })).toBeDisabled();
+  await pick('把证据拼起来。');
+  await expect(page.getByRole('dialog')).toContainText('用证据重建经过');
+  await pick('开始调查');
+  await pick('“我从那封信说起。”');
+  await pick('今天的出牌记录');
+  await expect(page.getByRole('button', { name: /今天的出牌记录.*已排除/ })).toBeDisabled();
+  await pick('上周的出牌清单');
+  await pick('启动时，牌都归回同样的顺序。');
+  await pick('同一套程序，从同一个数字开始。');
+  await pick('只调换两张进牌。');
+  await expect(page.locator('.spoken')).toContainText('另外 2 张的位置变了');
   await expect(page.getByRole('button', { name: /只调换两张进牌.*已验证/ })).toBeDisabled();
-  await choose('完整重启，再发第一轮。');
-  await choose('翻阅结案笔录。');
-  await expect(page.getByRole('dialog')).toContainText('从第一张到最后一张，都和信里写的一样');
-  await choose('回到故事');
-  await choose('重新开始故事。');
-  await choose('确认重开');
+  await pick('完整重启，再发第一轮。');
+  await pick('翻阅结案笔录。');
+  await expect(page.getByRole('dialog')).toContainText('每一步交换的都是同样两个位置');
+  await pick('回到故事');
+  await pick('重新开始故事。');
+  await pick('确认重开');
   await expect(page.getByRole('button', { name: '翻开案卷' })).toBeVisible();
 });
-test('local sprite art, credits and optional free questions', async ({ page }) => {
-  await page.goto('./');
-  await page.getByText('翻开案卷').click();
-  await page.getByText('走近牌桌').click();
+
+test('desktop evidence is wide, notebook is brief, and characters are local', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await begin(page);
+  const pick = picker(page);
+  await pick('开始调查');
   const book = page.getByRole('complementary').getByRole('region', { name: '调查手记' });
-  await expect(book).toBeVisible();
-  await expect(book.getByRole('listitem')).toHaveCount(0);
+  await expect(book.getByRole('listitem')).toHaveCount(1);
+  await expect(book).toContainText('没碰过今天的牌');
   const actor = page.locator('.vn-character');
   await expect
     .poll(() => actor.evaluate((n) => (n as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
-  await page.getByRole('button', { name: '游戏菜单' }).click();
-  await page.getByText('制作名单', { exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Pablo Stanley');
-  await page.keyboard.press('Escape');
-  await page.getByText('接过密封的信。').click();
-  await page.getByText('拆信，从第一行开始核对。').click();
-  await expect(book.getByRole('listitem')).toHaveCount(1);
-  await page.getByText('先问小禾当时的情况。').click();
-  await page.getByText('“我还有一个问题……”').click();
-  await page.getByLabel('自由提问').fill('他以前看过牌吗？');
-  await page.getByLabel('说完了').click();
-  await expect(page.locator('.spoken')).toContainText('还是以前见过相同顺序');
-  await page.getByRole('button', { name: '他拿过旧演示的记录吗？' }).click();
-  await expect(page.locator('.spoken')).toContainText('完整出牌清单');
-  await expect(book.getByRole('listitem')).toHaveCount(2);
-  await page.getByRole('button', { name: '“我还有个问题。”' }).click();
-  await page.getByLabel('自由提问').fill('他拿过旧演示的记录吗？');
-  await page.getByLabel('说完了').click();
-  await expect(book.getByRole('listitem')).toHaveCount(2);
-  await expect(page.locator('.spoken')).toContainText('这件事已经查过了');
+  await pick('核对信和今天的出牌记录。');
+  expect(await page.getByRole('dialog').evaluate((d) => d.clientWidth)).toBeGreaterThan(1000);
+  const card = page.getByRole('button', { name: /^第 1 张，/ });
+  await card.click();
+  await expect(card).toBeDisabled();
   await page.reload();
-  await page.getByRole('button', { name: '继续调查' }).click();
-  await expect(book.getByRole('listitem')).toHaveCount(2);
+  await pick('继续调查');
+  await pick('核对信和今天的出牌记录。');
+  await expect(card).toBeDisabled();
+  await expect(page.getByRole('button', { name: '提交核对结果' })).toBeDisabled();
 });
-test('old notebook numbers become readable findings and keep their completed actions', async ({
-  page,
-}) => {
+
+test('legacy experiments and notebook records survive the evidence update', async ({ page }) => {
   await page.goto('./');
   await page.getByText('翻开案卷').waitFor();
   await page.evaluate(() => {
@@ -105,13 +135,14 @@ test('old notebook numbers become readable findings and keep their completed act
     save.opened = true;
     save.scene = 'machine';
     save.entries = [{ label: '实验记录', text: fact, fact, question: '连续运行一轮' }];
-    delete save.deductionStep;
+    delete save.checkedCards;
     localStorage.setItem(key, JSON.stringify(save));
   });
+  const pick = picker(page);
   await page.reload();
-  await page.getByRole('button', { name: '继续调查' }).click();
-  await expect(page.getByRole('button', { name: /按发牌键.*已实验/ })).toBeDisabled();
-  await expect(page.getByRole('complementary')).toContainText(
-    '2 张牌的位置和信里写的一样，另外 50 张的位置变了',
-  );
+  await pick('继续调查');
+  await expect(page.getByRole('button', { name: '核对信和今天的出牌记录。' })).toBeEnabled();
+  await pick('笔录');
+  await page.getByText('连续运行一轮', { exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('另外 50 张的位置变了');
 });

@@ -14,7 +14,8 @@ export const operations = {
   restore: '恢复两项原始条件',
 } as const;
 export type Operation = keyof typeof operations;
-const boot = () => ({ deck: orderedDeck(), cursor: 520052 });
+export const startupSeed = 520052;
+const boot = () => ({ deck: orderedDeck(), cursor: startupSeed });
 function deal(start: Machine): Machine {
   const random = mulberry32(start.cursor);
   const deck = fisherYates(start.deck, random);

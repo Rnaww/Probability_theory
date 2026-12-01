@@ -258,23 +258,6 @@
 .vn-overlay summary {
   color: #f0d9b0;
 }
-.vn-cards {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 5px;
-}
-.vn-cards > div {
-  background: #344c52;
-  text-align: center;
-}
-.vn-cards .hit {
-  background: #5e523b;
-}
-.vn-cards b,
-.vn-cards small {
-  display: block;
-  font: 12px/1.6 monospace;
-}
 .vn-storage {
   position: absolute;
   top: 60px;
@@ -384,9 +367,6 @@
     padding: 4px 20px 4px 12px;
     top: -16px;
     font-size: 12px;
-  }
-  .vn-cards {
-    grid-template-columns: repeat(6, 1fr);
   }
 }
 @media (max-height: 520px) and (min-width: 701px) {
