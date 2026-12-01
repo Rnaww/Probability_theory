@@ -24,9 +24,10 @@ export function randomInt(rng: RandomSource, max: number): number {
   } while (x >= limit);
   return x % max;
 }
-export function mulberry32(seed: number): RandomSource {
+export function mulberry32(seed: number) {
   let state = seed >>> 0;
   return {
+    snapshot: () => state,
     nextUint32() {
       state = (state + 0x6d2b79f5) >>> 0;
       let t = Math.imul(state ^ (state >>> 15), state | 1);

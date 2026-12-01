@@ -14,6 +14,7 @@ import { FinalReport } from './pages/FinalReport';
 import { AssistantPanel } from './components/AssistantPanel';
 import { Intro } from './components/Intro';
 import { StoreProvider, useStore } from './state/store';
+const SealedCase = lazy(() => import('./mystery/SealedCase'));
 const Case001 = lazy(() => import('./pages/Case001').then((m) => ({ default: m.Case001 })));
 const Case002 = lazy(() => import('./pages/Case002').then((m) => ({ default: m.Case002 })));
 const Case003 = lazy(() => import('./pages/Case003').then((m) => ({ default: m.Case003 })));
@@ -52,6 +53,12 @@ function Shell() {
     setIntro(false);
     setState((s) => ({ ...s, introSeen: true }));
   }
+  if (location.pathname === '/')
+    return (
+      <Suspense fallback={<main role="status">正在打开案卷…</main>}>
+        <SealedCase />
+      </Suspense>
+    );
   const completed = Object.values(state.evidence).filter(Boolean).length;
   return (
     <>
@@ -66,7 +73,7 @@ function Shell() {
           </span>
         </Link>
         <nav className={menu ? 'mobile-open' : ''} aria-label="主导航">
-          <NavLink to="/" end>
+          <NavLink to="/archive" end>
             调查局首页
           </NavLink>
           <NavLink
@@ -111,7 +118,7 @@ function Shell() {
         }
       >
         <Routes>
-          <Route path="/" element={<Home onIntro={() => setIntro(true)} />} />
+          <Route path="/archive" element={<Home onIntro={() => setIntro(true)} />} />
           <Route path="/hall" element={<Hall />} />
           <Route path="/case001" element={<Case001 />} />
           <Route path="/case002" element={<Case002 />} />

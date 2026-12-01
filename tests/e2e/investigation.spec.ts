@@ -62,7 +62,7 @@ test('cancel statistics, keep report locked and recover corrupt storage', async 
 });
 test('mobile navigation, full decks, seed validation and all bit choices', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page);
+  await open(page, 'archive');
   await expect(page.getByRole('heading', { name: /看似随机/ })).toBeVisible();
   await page.getByRole('button', { name: '切换导航' }).click();
   await page.getByRole('link', { name: '案件大厅', exact: true }).click();
