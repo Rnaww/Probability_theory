@@ -1,12 +1,9 @@
-Character artwork by LisadiKaprio (2019), licensed under CC BY 4.0.
-https://creativecommons.org/licenses/by/4.0/
-Male sprite for visual novels (Mustafa), used as 林先生:
-https://opengameart.org/content/male-sprite-for-visual-novels
-Original files: mustafa0.png, mustafa2.png, mustafa1.png.
-Codel visual novel sprite, used as R-52:
-https://opengameart.org/content/codel-visual-novel-sprite
-Original files: Codel3.png, Codel5.png, Codel2.png.
-Both sets have been cropped, resized and encoded as transparent WebP.
+Character artwork: Avataaars by Pablo Stanley, via the DiceBear Avataaars collection.
+https://avataaars.com/
+https://www.dicebear.com/styles/avataaars/
+Free for personal and commercial use. Both characters use the original illustrated
+parts, with selected hairstyles, clothing, palette, expressions and blush details.
+The six finished portraits are included locally.
 
 Background by DasBilligeAlien, Visual Novel Tutorial Set (2016).
 https://opengameart.org/content/visual-novel-tutorial-set

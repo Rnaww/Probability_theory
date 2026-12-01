@@ -1,16 +1,28 @@
 import { NotebookPen } from 'lucide-react';
+import type { Operation } from './machine';
 import type { Session } from './session';
+
+const experimentTitles: Record<Operation, string> = {
+  advance: '实验 · 不关机，再发一轮',
+  restart: '实验 · 关机后重新发牌',
+  input: '对照 · 调换头两张牌',
+  program: '对照 · 换一个起始数字',
+  restore: '对照 · 按演示时的设置重来',
+};
 
 export function collectedClues(session: Session) {
   const facts = new Map<string, string>();
   if (session.opened)
-    facts.set('你保管的信在发牌后才拆开。信中五十二张牌的顺序与现场完全吻合。', '现场目击');
+    facts.set(
+      '发牌前，林先生把封好的信交给了你。发完牌你才拆信。第一张对第一行，第二张对第二行，一直对到第 52 行，全都对上了。',
+      '现场目击',
+    );
   for (const entry of session.entries) {
     if (typeof entry.fact === 'string' && !facts.has(entry.fact)) {
       facts.set(
         entry.fact,
-        entry.label === '实验记录'
-          ? '机器实验'
+        entry.operation
+          ? experimentTitles[entry.operation]
           : entry.label === '林先生'
             ? '林先生的证词'
             : '案卷核查',

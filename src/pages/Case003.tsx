@@ -152,7 +152,7 @@ export function Case003() {
           </details>
         </section>
         <section className="finding orange-finding">
-          <div className="eyebrow">R-52 / 注意前提</div>
+          <div className="eyebrow">小禾 / 注意前提</div>
           <p>
             这里讨论由有限初始状态决定完整输出的程序。实际生成器可能拥有更大的状态，或在运行中引入新熵。不能把
             32 bit 的示例推广到所有计算机随机数。

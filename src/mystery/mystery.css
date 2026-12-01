@@ -85,19 +85,15 @@
 .vn-character {
   pointer-events: none;
   position: absolute;
-  top: 9%;
-  left: 45%;
-  height: 132%;
-  width: auto;
+  bottom: calc(clamp(14px, 4vh, 42px) + clamp(118px, 16vh, 180px) - 12px);
+  left: 29%;
+  width: min(49vw, 65svh);
+  height: auto;
   max-width: none;
   transform: translateX(-50%);
   object-fit: contain;
   filter: drop-shadow(10px 6px 13px #16202a66);
   animation: enter-actor 0.4s ease-out both;
-}
-.vn-character.r52 {
-  left: 43%;
-  height: 128%;
 }
 .vn-play {
   position: absolute;
@@ -337,14 +333,28 @@
   .vn-chapter small {
     font-size: 10px;
   }
-  .vn-character,
-  .vn-character.r52 {
+  .vn-character {
     left: 56%;
-    top: 10%;
-    height: 100%;
+    top: max(70px, 14svh);
+    bottom: auto;
+    width: min(74vw, 40svh);
   }
   .vn-hud {
-    padding: 12px 5%;
+    padding: 12px 4%;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .vn-hud > span {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    gap: 5px;
+  }
+  .vn-hud div {
+    gap: 5px;
+  }
+  .vn-hud button {
+    padding: 6px 8px;
+    gap: 4px;
   }
   .vn-play {
     left: 4%;
@@ -676,11 +686,9 @@
   .vn-options {
     width: min(330px, 57%);
   }
-  .vn-character,
-  .vn-character.r52 {
-    left: 33%;
-    height: 92%;
-    top: 8%;
+  .vn-character {
+    left: 25%;
+    width: min(38vw, 63svh);
   }
   .vn-chapter {
     left: 4%;
@@ -731,4 +739,18 @@
   .clue-book li {
     animation: none;
   }
+}
+.vn-options button:disabled {
+  opacity: 1;
+  background: #3d454bf5;
+  color: #d1d1cd;
+  border-color: #818489;
+  box-shadow: none;
+  transform: none;
+  cursor: default;
+}
+.vn-options button:disabled small {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }

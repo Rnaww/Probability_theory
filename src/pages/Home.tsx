@@ -179,7 +179,7 @@ export function Home({ onIntro }: { onIntro: () => void }) {
         <Fingerprint size={28} />
         <div>
           <h3>你的判断，需要证据。</h3>
-          <p>亲自洗牌、追踪轨迹、运行模拟。R-52 会协助解读，最终结论由你发现。</p>
+          <p>亲自洗牌、追踪轨迹、运行模拟。小禾会协助解读，最终结论由你发现。</p>
         </div>
         <Link to="/report">
           查看调查档案 <ArrowRight size={17} />

@@ -5,7 +5,7 @@ async function open(page: import('@playwright/test').Page, route = '') {
   const skip = page.getByRole('button', { name: '跳过序章' });
   if (await skip.isVisible()) await skip.click();
 }
-test('complete real experiments, archive snapshots, ask R-52 and generate report', async ({
+test('complete real experiments, archive snapshots, ask 小禾 and generate report', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -13,8 +13,8 @@ test('complete real experiments, archive snapshots, ask R-52 and generate report
   await open(page, 'case001');
   await page.getByRole('button', { name: '洗牌一次', exact: true }).click();
   await expect(page.locator('.metrics-row strong').first()).toHaveText('1 次');
-  await page.getByRole('button', { name: '展开 R-52 调查助理' }).click();
-  await page.getByRole('textbox', { name: '向 R-52 提问' }).fill('我当前的结果是什么？');
+  await page.getByRole('button', { name: '展开小禾调查助理' }).click();
+  await page.getByRole('textbox', { name: '向小禾提问' }).fill('我当前的结果是什么？');
   await page.getByRole('button', { name: '发送问题' }).click();
   await expect(page.locator('.message.assistant')).toContainText('1 次 GSR');
   await page.getByRole('button', { name: '收起助理' }).click();

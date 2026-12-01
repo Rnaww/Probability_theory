@@ -68,7 +68,7 @@ export function reportText(state: AppState): string {
     );
   }
   lines.push(
-    'R-52 最终分析',
+    '小禾最终分析',
     '本调查分别考察随机交错的混合、确定置换的周期和有限状态空间的容量。随机性需要结合机制与分布判断，不以外观或单一分数裁定。',
     '参考：Bayer & Diaconis (1992), Trailing the Dovetail Shuffle to Its Lair.',
   );

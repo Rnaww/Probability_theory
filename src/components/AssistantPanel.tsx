@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, ChevronRight, MessageSquare, Send, X } from 'lucide-react';
+import { ChevronRight, MessageSquare, Send, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useStore } from '../state/store';
 import { explain, respond, nextStep, type Answer } from '../assistant/ruleEngine';
@@ -38,10 +38,15 @@ export function AssistantPanel() {
       <button
         className="assistant-launch"
         onClick={() => setOpen(true)}
-        aria-label="展开 R-52 调查助理"
+        aria-label="展开小禾调查助理"
       >
-        <Bot size={21} />
-        <span>R-52</span>
+        <img
+          src={import.meta.env.BASE_URL + 'stage/xiaohe-calm.svg'}
+          width="28"
+          height="28"
+          alt=""
+        />
+        <span>小禾</span>
         <i />
       </button>
       {open && (
@@ -51,13 +56,18 @@ export function AssistantPanel() {
           aria-label="关闭助理背景"
         />
       )}
-      <aside className={`assistant-panel ${open ? 'open' : ''}`} aria-label="R-52 调查助理">
+      <aside className={`assistant-panel ${open ? 'open' : ''}`} aria-label="小禾调查助理">
         <div className="assistant-header">
           <span className="bot-icon">
-            <Bot size={23} />
+            <img
+              src={import.meta.env.BASE_URL + 'stage/xiaohe-calm.svg'}
+              width="36"
+              height="36"
+              alt=""
+            />
           </span>
           <div>
-            <strong>R-52</strong>
+            <strong>小禾</strong>
             <small>INVESTIGATION ASSISTANT</small>
           </div>
           <span className="online">● 本地就绪</span>
@@ -80,7 +90,7 @@ export function AssistantPanel() {
           )}
           {messages.map((m, i) => (
             <div key={i} className={`message ${m.role}`}>
-              <small>{m.role === 'user' ? '调查员' : 'R-52'}</small>
+              <small>{m.role === 'user' ? '调查员' : '小禾'}</small>
               <p>{m.answer.text}</p>
               {m.answer.formula && <code>{m.answer.formula}</code>}
             </div>
@@ -103,7 +113,7 @@ export function AssistantPanel() {
             }}
           >
             <input
-              aria-label="向 R-52 提问"
+              aria-label="向小禾提问"
               value={input}
               maxLength={500}
               onChange={(e) => setInput(e.target.value)}

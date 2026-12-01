@@ -134,7 +134,7 @@ export function Case002() {
             </p>
           </section>
           <section className="finding purple-finding">
-            <div className="eyebrow">R-52 / 关键区别</div>
+            <div className="eyebrow">小禾 / 关键区别</div>
             <p>牌序发生变化，不意味着随机性增加。这里每一步的结果，都已被规则唯一决定。</p>
           </section>
         </aside>

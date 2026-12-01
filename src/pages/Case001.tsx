@@ -274,7 +274,7 @@ export function Case001() {
             </p>
           </section>
           <section className="finding">
-            <span className="eyebrow">R-52 / 现场观察</span>
+            <span className="eyebrow">小禾 / 现场观察</span>
             <p>
               {count === 0
                 ? '初始牌序有一条顺序链，全部原始相邻牌对得到保留。开始洗牌，观察结构如何变化。'

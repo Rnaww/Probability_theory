@@ -41,7 +41,7 @@ export function FinalReport() {
         ))}
       </div>
       <section className="verdict-summary">
-        <div className="eyebrow">R-52 / 最终分析</div>
+        <div className="eyebrow">小禾 / 最终分析</div>
         <h2>随机性，藏在生成机制里。</h2>
         <p>
           普通交错洗牌展示混合过程，完美外洗展示确定周期，计算机实验展示状态空间的边界。判断随机性，需要同时理解规则、容量与分布。
