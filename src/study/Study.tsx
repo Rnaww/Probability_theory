@@ -17,7 +17,7 @@ import { orderedDeck } from '../analysis/sequenceAnalysis';
 import { cardLabel } from '../components/cardData';
 import { chapters, quiz } from './chapters';
 import { CardFan, Face } from './cards';
-import { CountExperiment, OddsExperiment } from './Numbers';
+import { OddsExperiment } from './Numbers';
 import { CycleExperiment, RiffleExperiment } from './Shuffles';
 import { SeedExperiment } from './Seeds';
 import {
@@ -32,15 +32,12 @@ import {
 import './study.css';
 import './story.css';
 
-const experiments = [
-  CycleExperiment,
-  RiffleExperiment,
-  CountExperiment,
-  OddsExperiment,
-  SeedExperiment,
-];
+const experiments = [CycleExperiment, RiffleExperiment, OddsExperiment, SeedExperiment];
 const studyKey = 'deck-study-v2';
+const title = '再洗一次，就回来';
 type Notebook = {
+  version: 3;
+  discussedPeriod: boolean;
   deck: number[];
   evidence: string[];
   scene: 'cover' | ShowScene;
@@ -50,6 +47,8 @@ type Notebook = {
   passed: boolean;
 };
 const blank: Notebook = {
+  version: 3,
+  discussedPeriod: false,
   deck: [],
   evidence: [],
   scene: 'cover',
@@ -68,7 +67,9 @@ function validCard(id: unknown): id is number {
 function load(): Notebook {
   try {
     const saved = JSON.parse(localStorage.getItem(studyKey) ?? 'null');
+    const old = saved?.version === undefined;
     if (
+      (!old && saved?.version !== 3) ||
       !showScenes.includes(saved?.scene) ||
       !Array.isArray(saved.deck) ||
       saved.deck.length !== 52 ||
@@ -79,14 +80,24 @@ function load(): Notebook {
       !saved.marked.every(validCard) ||
       new Set(saved.marked).size !== saved.marked.length ||
       !Array.isArray(saved.evidence) ||
-      saved.evidence.length > chapters.length ||
+      saved.evidence.length > chapters.length + Number(old) ||
       !saved.evidence.every((entry: unknown) => typeof entry === 'string') ||
       !Number.isInteger(saved.index) ||
       saved.index < 0 ||
       saved.index > saved.evidence.length
     )
       return blank;
-    return { ...saved, passed: Boolean(saved.passed) && saved.evidence.length === chapters.length };
+    const evidence = old
+      ? saved.evidence.filter((_: string, index: number) => index !== 2)
+      : saved.evidence;
+    return {
+      ...saved,
+      version: 3,
+      evidence,
+      index: old && saved.index > 2 ? saved.index - 1 : saved.index,
+      discussedPeriod: old ? evidence.length >= 2 : Boolean(saved.discussedPeriod),
+      passed: Boolean(saved.passed) && evidence.length === chapters.length,
+    };
   } catch {
     return blank;
   }
@@ -182,7 +193,7 @@ export default function Study() {
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [copyState, setCopyState] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
-  const { deck, scene, marked, doubt, index, evidence, passed } = notebook;
+  const { deck, scene, marked, doubt, index, evidence, passed, discussedPeriod } = notebook;
   const cover = scene === 'cover';
   const research = scene === 'research';
   const review = research && index === chapters.length;
@@ -251,7 +262,7 @@ export default function Study() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(
-        ['洗牌的秘密 · 研究笔记', '照片牌序 ' + deck.map(cardLabel).join(' '), ...evidence].join(
+        [`${title} · 研究笔记`, '照片牌序 ' + deck.map(cardLabel).join(' '), ...evidence].join(
           '\n\n',
         ),
       );
@@ -264,16 +275,18 @@ export default function Study() {
   const task = review
     ? {
         title: '把魔术讲清楚',
-        objective: '用五道单选还原经过。五题全部选对即完成，答错可重答当前题。',
+        objective: '用四道单选还原经过。四题全部选对即完成，答错可重答当前题。',
       }
     : chapter;
   const guideLine = review
     ? passed
       ? '我把照片还给你。现在，你知道他怎么让牌回来，也知道平时怎样判断一副牌有没有被洗匀。'
       : '把照片放在桌上。先说清这场魔术是怎么做到的，再看看你的解释能不能用到普通洗牌和电脑。'
-    : recorded
-      ? chapter?.after
-      : chapter?.guide;
+    : index === 0 && recorded && discussedPeriod
+      ? '看起点第二张。第四次它去了第 17 位，第八次才回到第 2 位。第十次又走到了第 5 位。只有第八次让【整副牌一起回来】。这是固定规则。换成平时随手一洗会怎样？'
+      : recorded
+        ? chapter?.after
+        : chapter?.guide;
 
   return (
     <main className={`deck-study magic-study${cover ? ' magic-cover' : ''}`}>
@@ -282,7 +295,7 @@ export default function Study() {
           <span>
             <Layers2 size={20} strokeWidth={1.55} />
           </span>
-          洗牌的秘密
+          {title}
         </div>
         <div className="study-tools">
           {research && !finished && (
@@ -310,9 +323,9 @@ export default function Study() {
                 <span /> 小剧场 · 纸牌魔术
               </p>
               <h1>
-                洗牌的
+                再洗一次，
                 <br />
-                <em>秘密</em>
+                <em>就回来</em>
               </h1>
               <p className="study-lead">
                 灯亮了。魔术师把 52 张牌摊开，
@@ -395,11 +408,25 @@ export default function Study() {
                           已记录这条发现
                         </Reply>
                         <Reply action={openExperiment}>再做一次实验</Reply>
-                        <NextReply action={() => chapterTo(index + 1, true)}>
-                          {index + 1 === chapters.length
-                            ? '回到魔术，开始推理'
-                            : `继续追问 · ${chapters[index + 1].nav}`}
-                        </NextReply>
+                        {index === 0 && (
+                          <Reply
+                            disabled={discussedPeriod}
+                            action={() =>
+                              setNotebook((previous) => ({ ...previous, discussedPeriod: true }))
+                            }
+                          >
+                            {discussedPeriod
+                              ? '已讨论第 4、8、10 次'
+                              : '为什么第 4 次和第 10 次都没复位？'}
+                          </Reply>
+                        )}
+                        {(index !== 0 || discussedPeriod) && (
+                          <NextReply action={() => chapterTo(index + 1, true)}>
+                            {index + 1 === chapters.length
+                              ? '回到魔术，开始推理'
+                              : `继续追问 · ${chapters[index + 1].nav}`}
+                          </NextReply>
+                        )}
                       </>
                     ) : (
                       <NextReply action={openExperiment}>
@@ -440,7 +467,7 @@ export default function Study() {
                   <button
                     key={item.nav}
                     aria-current={i === index ? 'step' : undefined}
-                    disabled={i > evidence.length}
+                    disabled={i > evidence.length || (i > 0 && !discussedPeriod)}
                     onClick={() => chapterTo(i)}
                   >
                     {i < evidence.length ? <Check size={13} /> : <span>{i + 1}</span>}
@@ -492,7 +519,8 @@ export default function Study() {
               <Sparkles size={24} />
             </div>
             <small>
-              {overlay === 'new-task' ? '新任务' : '当前任务'} · {index + 1} / 06
+              {overlay === 'new-task' ? '新任务' : '当前任务'} · {index + 1} /{' '}
+              {String(chapters.length + 1).padStart(2, '0')}
             </small>
             <h2 id="study-dialog-title">{task.title}</h2>
             <p>{task.objective}</p>
@@ -557,7 +585,7 @@ export default function Study() {
         )}
         {overlay === 'recap' && (
           <section className="end-report">
-            <h2 id="study-dialog-title">洗牌的秘密 · 调查完成</h2>
+            <h2 id="study-dialog-title">{title} · 调查完成</h2>
             <p>
               魔术师反复执行同一个外洗规则，所以可以保证牌回到照片位置。普通交错是否接近均匀、电脑能覆盖多少牌序，分别要用分布和状态空间来检验。
             </p>

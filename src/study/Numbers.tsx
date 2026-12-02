@@ -1,97 +1,10 @@
 import { useState } from 'react';
-import { cardLabel } from '../components/cardData';
-import { factorial, PERMUTATIONS, scientific } from '../analysis/permutationAnalysis';
-import { Face } from './cards';
+import { PERMUTATIONS, scientific } from '../analysis/permutationAnalysis';
 
 const age = 13_800_000_000;
 const people = 8_000_000_000n;
 const secondsInYear = 31_557_600n;
 const logPermutations = Math.log10(Number(PERMUTATIONS));
-
-export function CountExperiment({ record }: { record: (evidence: string) => void }) {
-  const [picked, setPicked] = useState<number[]>([]);
-  const [size, setSize] = useState(3);
-  const remaining = size - picked.length;
-  const cards = [0, 13, 26, 39, 12, 24, 33, 48, 7].slice(0, size);
-  const completed = picked.length === size;
-  const steps = Array.from({ length: size }, (_, i) => size - i);
-  return (
-    <>
-      <div className="lab-controls" aria-label="用多少张牌做实验">
-        {[2, 3, 5, 9].map((n) => (
-          <button
-            key={n}
-            className="chip"
-            aria-pressed={size === n}
-            onClick={() => {
-              setSize(n);
-              setPicked([]);
-            }}
-          >
-            {n} 张牌
-          </button>
-        ))}
-      </div>
-      <div className="placement" aria-label="按顺序填牌">
-        {steps.map((options, index) => (
-          <div key={options} className={picked[index] === undefined ? 'empty-slot' : 'filled-slot'}>
-            {picked[index] === undefined ? <span>{index + 1}</span> : <Face id={picked[index]} />}
-            <small>{options} 种选择</small>
-          </div>
-        ))}
-      </div>
-      <div className="pick-hand" aria-label="可以放入的牌">
-        {cards.map((id) => (
-          <button
-            key={id}
-            disabled={picked.includes(id)}
-            onClick={() => setPicked([...picked, id])}
-            aria-label={`放入 ${cardLabel(id)}`}
-          >
-            <Face id={id} />
-          </button>
-        ))}
-      </div>
-      <div className="lab-result" aria-live="polite">
-        <span>{completed ? '把每个位置的选法相乘' : `下一格还有 ${remaining} 种选法`}</span>
-        <strong>
-          {completed
-            ? `${steps.join(' × ')} = ${factorial(size).toLocaleString('en-US')}`
-            : `${factorial(remaining).toLocaleString('en-US')} 种方式填完剩余位置`}
-        </strong>
-      </div>
-      <details className="math-note" open={completed || undefined}>
-        <summary>从小牌组到 52 张</summary>
-        <p>
-          2 张有 2 种，3 张有 6 种，5 张有 120 种，9 张已有 362,880 种。52 张的第一格有 52
-          种选法，第二格有 51 种，最后一格只有 1 种。
-        </p>
-        <strong>52! ≈ {scientific(PERMUTATIONS)}</strong>
-        <code className="long-number">{PERMUTATIONS.toLocaleString('en-US')}</code>
-      </details>
-      <div className="lab-controls">
-        <button
-          className="minor"
-          disabled={!picked.length}
-          onClick={() => setPicked(picked.slice(0, -1))}
-        >
-          撤回一张
-        </button>
-        <button
-          className="primary-action"
-          disabled={!completed}
-          onClick={() =>
-            record(
-              `亲手排了 ${size} 张牌，推得 ${size}! = ${factorial(size).toLocaleString('en-US')}。完整牌组有 52! 种排列，共 68 位。`,
-            )
-          }
-        >
-          记录排列发现
-        </button>
-      </div>
-    </>
-  );
-}
 
 export function ScaleBar({
   label,
@@ -173,6 +86,9 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
           </div>
         </>
       )}
+      <p className="deck-caption">
+        排出一副牌，第一位有 52 种选法，第二位有 51 种，一直到最后只剩 1 种。乘起来就是 52! 种牌序。
+      </p>
       <div
         className="scale-comparison"
         role="group"

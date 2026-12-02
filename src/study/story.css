@@ -7,6 +7,14 @@
     linear-gradient(150deg, #34262e, #252539 64%, #1b202e);
   border-color: #8b7874;
 }
+.magic-intro .study-hero h1 {
+  font-size: clamp(42px, 6.7vw, 95px);
+}
+@media (max-width: 680px) {
+  .magic-intro .study-hero h1 {
+    font-size: clamp(40px, 11vw, 66px);
+  }
+}
 .magic-intro .felt-edge {
   border-color: #d8b5884a;
 }

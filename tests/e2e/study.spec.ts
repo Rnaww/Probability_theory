@@ -6,6 +6,7 @@ function choose(page: Page, name: string) {
 
 async function openShow(page: Page) {
   await page.goto('./');
+  await expect(page).toHaveTitle(/再洗一次，就回来/);
   await choose(page, '坐到牌桌旁').click();
   await page.getByRole('button', { name: /^交换第 2 位/ }).click();
   await page.getByRole('button', { name: /^交换第 4 位/ }).click();
@@ -59,6 +60,10 @@ test('perform the personalized trick, explain it through five experiments and pa
   await expect(proof.getByRole('row', { name: /^第 10 次/ })).toContainText('第 5 位');
   await choose(page, '记录周期发现').click();
   await expect(choose(page, '已记录这条发现')).toBeDisabled();
+  await expect(choose(page, '继续追问 · 混合')).toHaveCount(0);
+  await choose(page, '为什么第 4 次和第 10 次都没复位？').click();
+  await expect(page.locator('.story-speech')).toContainText('第八次才回到第 2 位');
+  await expect(choose(page, '已讨论第 4、8、10 次')).toBeDisabled();
 
   await nextLab(page, '混合');
   await choose(page, '交错洗一次').click();
@@ -66,14 +71,8 @@ test('perform the personalized trick, explain it through five experiments and pa
   await expect(choose(page, '记录混合发现')).toBeEnabled({ timeout: 25_000 });
   await expect(page.locator('.results-table')).toContainText('均匀基准');
   await choose(page, '记录混合发现').click();
-  await nextLab(page, '计数');
-  await expect(choose(page, '记录排列发现')).toBeDisabled();
-  for (const card of ['♠A', '♥A', '♣A']) await choose(page, '放入 ' + card).click();
-  await expect(choose(page, '放入 ♠A')).toBeDisabled();
-  await expect(page.locator('.lab-result')).toContainText('3 × 2 × 1 = 6');
-  await choose(page, '记录排列发现').click();
-
   await nextLab(page, '概率');
+  await expect(page.getByRole('dialog')).toContainText('乘起来就是 52! 种牌序');
   const plot = page.getByRole('group', { name: '可命中的牌序数与排列总数的对数对比' });
   await expect(plot).toContainText('可命中的指定牌序数');
   await expect(plot.locator('.scale-origin')).toBeVisible();
@@ -102,7 +101,7 @@ test('perform the personalized trick, explain it through five experiments and pa
   await choose(page, '回到魔术，开始推理').click();
   await choose(page, '回到牌桌').click();
   await choose(page, '开始推理').click();
-  const answers = [/完美外洗八次为 1，/, /3 \/ 8/, /1 \/ 52!$/, /超过 1 时取 1/, /仍要看映射/];
+  const answers = [/完美外洗八次为 1，/, /3 \/ 8/, /超过 1 时取 1/, /仍要看映射/];
   for (const [i, answer] of answers.entries()) {
     if (i === 1) {
       await page
@@ -112,17 +111,17 @@ test('perform the personalized trick, explain it through five experiments and pa
       await choose(page, '重答这一题').click();
       await expect(page.locator('.quiz-progress')).toHaveAttribute(
         'aria-label',
-        '第 2 题，共 5 题',
+        '第 2 题，共 4 题',
       );
       await expect(page.locator('.quiz-progress .answered')).toHaveCount(1);
     }
     await page.locator('.review-options').getByRole('button', { name: answer }).click();
-    await choose(page, i === 4 ? '完成研究' : '下一题').click();
+    await choose(page, i === answers.length - 1 ? '完成研究' : '下一题').click();
   }
   await expect(page.getByRole('heading', { name: '同一副牌，新的眼光' })).toBeVisible();
   const saved = await readSave();
   expect(saved.deck).toEqual(opening);
-  expect(saved.evidence).toHaveLength(5);
+  expect(saved.evidence).toHaveLength(4);
   await page.reload();
   await expect(page.getByRole('heading', { name: '同一副牌，新的眼光' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -141,4 +140,31 @@ test('mobile show keeps the initial photo and resumes before the seventh shuffle
   await expect(choose(page, '看他洗前七次')).toBeVisible();
   await page.getByRole('button', { name: /^手记/ }).click();
   await expect(page.getByRole('dialog')).toContainText('调查手记');
+});
+
+test('resume a notebook written before the count chapter was folded into probability', async ({
+  page,
+}) => {
+  await openShow(page);
+  await page.evaluate(() => {
+    const key = 'deck-study-v2';
+    const save = JSON.parse(localStorage.getItem(key)!);
+    delete save.version;
+    delete save.discussedPeriod;
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...save,
+        scene: 'research',
+        index: 3,
+        evidence: ['验证了八次复位', '比较过两种交错规则', '摆放过三张牌'],
+      }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: '整副牌碰巧重现有多难？' })).toBeVisible();
+  await expect(page.getByRole('complementary')).toContainText('比较过两种交错规则');
+  await expect(page.getByRole('complementary')).not.toContainText('摆放过三张牌');
+  await choose(page, '打开实验台').click();
+  await expect(page.getByRole('dialog')).toContainText('乘起来就是 52! 种牌序');
 });

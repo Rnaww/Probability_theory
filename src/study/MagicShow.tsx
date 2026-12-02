@@ -167,7 +167,7 @@ export function MagicShow({
   } else if (scene === 'seven') {
     line = (
       <>
-        已经跟照片里的位置不同了吧？再洗一次。
+        已经跟照片里的位置不同了吧？再洗一次，就回来。
         <mark>你换过的两张，还有其余五十张，全都会回到原处。</mark>
       </>
     );
