@@ -496,8 +496,7 @@
   border-top: 1px solid #7794877f;
   padding-top: 14px;
 }
-.batch-section > * + *,
-.seed-board > * + * {
+.batch-section > * + * {
   margin-top: 12px;
 }
 .batch-section header {
@@ -507,8 +506,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
-.batch-section p,
-.seed-board p {
+.batch-section p {
   color: #d5dece;
   font-size: 13px;
 }
@@ -578,38 +576,6 @@
   border: 1px solid #6a8379;
   border-radius: 4px;
   font: 13px monospace;
-}
-.seed-bits {
-  display: flex;
-  gap: 7px;
-}
-.seed-bits button {
-  display: grid;
-  width: 54px;
-  gap: 1px;
-  place-items: center;
-  padding: 6px;
-  background: #203535;
-  color: #ded6c2;
-  border: 1px solid #58716d;
-  border-radius: 6px;
-  font: 22px monospace;
-}
-.seed-bits button[aria-pressed='true'] {
-  color: #202a2a;
-  background: #e2bf83;
-  border-color: #f8dbab;
-}
-.seed-bits small {
-  font-size: 11px;
-}
-.seed-value {
-  font-size: 12px;
-  margin-right: 5px;
-}
-.seed-value b {
-  font: 15px monospace;
-  color: var(--gold);
 }
 .quiz-progress {
   display: flex;
@@ -963,11 +929,4 @@
 .chart-columns small {
   white-space: nowrap;
   font-size: clamp(10px, 1.2vw, 13px);
-}
-
-.scale-track .scale-origin {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin: 2px 0 0 1px;
 }

@@ -370,12 +370,7 @@
   color: var(--dim);
   font-size: 14px;
 }
-.experiment-description span {
-  display: block;
-  margin-top: 2px;
-  color: #dfc598;
-  font-size: 12px;
-}
+
 .story-experiment .study-deck {
   max-width: 840px;
 }
@@ -609,4 +604,207 @@
 .period-proof .period-path {
   font-weight: 700;
   color: #ffda9c;
+}
+
+.study-dialog.photo-dialog {
+  width: min(1480px, calc(100vw - 24px));
+  max-height: calc(100svh - 24px);
+  padding: clamp(16px, 2.7vw, 42px);
+}
+.photo-dialog .photo-pairs {
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 16px;
+}
+.photo-dialog .photo-pairs li {
+  padding: 7px;
+  border: 1px solid #81918c55;
+}
+.photo-dialog .photo-pairs li small {
+  font-size: 13px;
+}
+.photo-dialog .photo-pairs li span {
+  gap: 4px;
+  margin-top: 3px;
+}
+.photo-dialog .photo-pairs b {
+  font-size: clamp(14px, 1.7vw, 22px);
+  padding: 4px 0;
+}
+.photo-dialog .photo-pairs b.photo-red {
+  color: #963d39;
+}
+.photo-dialog .first-photo {
+  gap: 9px;
+}
+.full-numbers code {
+  display: block;
+  color: #f4cd88;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.full-numbers strong {
+  color: #e5ddc9;
+}
+.capacity-demo > * + * {
+  margin-top: 9px;
+}
+.capacity-demo p {
+  font-size: 14px;
+  color: #d1dfd3;
+}
+.capacity-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 7px;
+  padding: 0;
+  list-style: none;
+}
+.capacity-slots li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 5px;
+  border: 1px solid #769385;
+  border-radius: 6px;
+  background: #294942;
+}
+.capacity-slots code {
+  font-size: 13px;
+  color: #f3cb86;
+}
+.capacity-slots strong {
+  font-size: 14px;
+}
+.capacity-slots .no-code {
+  background: #47383e;
+  border-color: #b18a86;
+}
+.capacity-slots .spare-code {
+  background: #233437;
+  border-style: dashed;
+  color: #c4cdc4;
+}
+.wide-story-dialog .review-study h2 {
+  font-size: clamp(20px, 2.5vw, 30px);
+  line-height: 1.45;
+}
+.quiz-feedback {
+  border-left: 3px solid #aacaa9;
+  border-radius: 4px;
+  background: #203a35;
+  padding: 12px 15px;
+  color: #f4e7ca;
+}
+.quiz-feedback.wrong {
+  background: #482f34;
+  border-left-color: #d6a494;
+}
+.quiz-feedback p {
+  line-height: 1.6;
+}
+.victory {
+  width: min(96%, 1150px);
+  min-height: clamp(480px, 72svh, 680px);
+  margin: 20px auto 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 26px 18px 34px;
+  border: 1px solid #b79b6c;
+  border-radius: 14px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 23%, #48735e, #223943 52%, #202333 82%);
+  box-shadow:
+    inset 0 0 0 9px #1d272b52,
+    0 18px 54px #0a111a77;
+}
+.victory h1 {
+  font:
+    700 clamp(48px, 7.7vw, 93px)/1.02 'Noto Serif CJK SC',
+    'Songti SC',
+    Georgia,
+    serif;
+  margin: 0;
+  color: #ffdf9f;
+}
+.victory > p {
+  font-size: clamp(14px, 1.75vw, 20px);
+  color: #f0e6cb;
+  line-height: 1.6;
+}
+.victory-cards {
+  display: flex;
+  height: 86px;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+.victory-cards .paper-card {
+  width: clamp(42px, 7vw, 67px);
+  transform: rotate(-16deg);
+}
+.victory-cards .paper-card:nth-child(2) {
+  transform: rotate(-8deg) translateY(-6px);
+}
+.victory-cards .paper-card:nth-child(3) {
+  transform: translateY(-9px);
+}
+.victory-cards .paper-card:nth-child(4) {
+  transform: rotate(8deg) translateY(-6px);
+}
+.victory-cards .paper-card:nth-child(5) {
+  transform: rotate(16deg);
+}
+.victory-cards .paper-suit {
+  font-size: clamp(18px, 3vw, 29px);
+}
+.victory-cards .paper-rank {
+  font-size: clamp(12px, 2vw, 17px);
+}
+.victory-medal {
+  display: grid;
+  place-items: center;
+  width: 53px;
+  height: 53px;
+  border-radius: 50%;
+  background: #dbb575;
+  color: #31312b;
+  box-shadow: 0 0 0 5px #dab67135;
+}
+.victory .lab-controls {
+  justify-content: center;
+}
+.study-evidence p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .photo-dialog .photo-pairs {
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .photo-dialog .photo-pairs {
+    grid-template-columns: repeat(auto-fit, minmax(65px, 1fr));
+    gap: 5px;
+  }
+  .photo-dialog .photo-pairs li {
+    padding: 4px;
+  }
+  .photo-dialog .photo-pairs li span {
+    gap: 2px;
+  }
+  .photo-dialog .photo-pairs b {
+    font-size: 14px;
+  }
+  .victory {
+    min-height: 68svh;
+  }
+}
+@media print {
+  .magic-study .victory {
+    display: none;
+  }
 }

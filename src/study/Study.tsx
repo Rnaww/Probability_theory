@@ -9,6 +9,7 @@ import {
   NotebookPen,
   RotateCcw,
   Sparkles,
+  Trophy,
   X,
 } from 'lucide-react';
 import { fisherYates } from '../algorithms/fisherYates';
@@ -17,9 +18,9 @@ import { orderedDeck } from '../analysis/sequenceAnalysis';
 import { cardLabel } from '../components/cardData';
 import { chapters, quiz } from './chapters';
 import { CardFan, Face } from './cards';
-import { OddsExperiment } from './Numbers';
-import { CycleExperiment, RiffleExperiment } from './Shuffles';
-import { SeedExperiment } from './Seeds';
+import { OddsExperiment, exactInteger, maxAttempts } from './Numbers';
+import { CycleExperiment, PeriodProof, RiffleExperiment } from './Shuffles';
+import { CapacityExperiment, capacityEvidence } from './Capacity';
 import {
   Dialogue,
   MagicShow,
@@ -32,9 +33,9 @@ import {
 import './study.css';
 import './story.css';
 
-const experiments = [CycleExperiment, RiffleExperiment, OddsExperiment, SeedExperiment];
+const experiments = [CycleExperiment, RiffleExperiment, OddsExperiment, CapacityExperiment];
 const studyKey = 'deck-study-v2';
-const title = '再洗一次，就回来';
+const title = '玩转扑克牌';
 type Notebook = {
   version: 3;
   discussedPeriod: boolean;
@@ -58,7 +59,16 @@ const blank: Notebook = {
   passed: false,
 };
 type Overlay =
-  'task' | 'new-task' | 'notes' | 'photo' | 'experiment' | 'review' | 'recap' | 'reset' | null;
+  | 'task'
+  | 'new-task'
+  | 'notes'
+  | 'photo'
+  | 'period'
+  | 'experiment'
+  | 'review'
+  | 'recap'
+  | 'reset'
+  | null;
 
 function validCard(id: unknown): id is number {
   return typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < 52;
@@ -87,9 +97,19 @@ function load(): Notebook {
       saved.index > saved.evidence.length
     )
       return blank;
-    const evidence = old
-      ? saved.evidence.filter((_: string, index: number) => index !== 2)
-      : saved.evidence;
+    const entries: string[] = saved.evidence;
+    const evidence = (old ? entries.filter((_, index) => index !== 2) : entries).map(
+      (note, index) => {
+        if (index === 3 && /^同一个种子 /.test(note)) return capacityEvidence;
+        if (index === 2 && note.startsWith('138 亿年内，假想尝试共约 ')) {
+          return note.replace(
+            /假想尝试共约 .*? 次。/,
+            `假想共洗 ${exactInteger(maxAttempts)} 次。`,
+          );
+        }
+        return note;
+      },
+    );
     return {
       ...saved,
       version: 3,
@@ -160,7 +180,8 @@ function Review({ finish }: { finish: () => void }) {
       </div>
       {selected && (
         <div className={`quiz-feedback ${failed ? 'wrong' : 'right'}`} role="status">
-          <p>{failed ? question.hint : '这条结论与实验相符。'}</p>
+          <strong>{failed ? '这题再试一次' : '答对了'}</strong>
+          <p>{question.explanation}</p>
           <button className="primary-action" onClick={next}>
             {failed ? '重答这一题' : index === quiz.length - 1 ? '完成研究' : '下一题'}
             <ArrowRight size={16} />
@@ -278,12 +299,11 @@ export default function Study() {
         objective: '用四道单选还原经过。四题全部选对即完成，答错可重答当前题。',
       }
     : chapter;
+  const playerIsThinking = index === 0 && Boolean(recorded) && !discussedPeriod;
   const guideLine = review
-    ? passed
-      ? '我把照片还给你。现在，你知道他怎么让牌回来，也知道平时怎样判断一副牌有没有被洗匀。'
-      : '把照片放在桌上。先说清这场魔术是怎么做到的，再看看你的解释能不能用到普通洗牌和电脑。'
+    ? '把照片放在桌上。先说清这场魔术是怎么做到的，再想想普通洗牌和电脑洗牌有什么不同。'
     : index === 0 && recorded && discussedPeriod
-      ? '看起点第二张。第四次它去了第 17 位，第八次才回到第 2 位。第十次又走到了第 5 位。只有第八次让【整副牌一起回来】。这是固定规则。换成平时随手一洗会怎样？'
+      ? '起点第二张，第四次在第 17 位，第十次在第 5 位，第一次回原位是在第八次。其它牌也按同一条规则移动。每轮把从 0 开始的位置编号乘 2 后取模 51，而 2⁸ 除以 51 余 1，所以【八次后所有位置同时复原】。'
       : recorded
         ? chapter?.after
         : chapter?.guide;
@@ -323,9 +343,9 @@ export default function Study() {
                 <span /> 小剧场 · 纸牌魔术
               </p>
               <h1>
-                再洗一次，
+                玩转
                 <br />
-                <em>就回来</em>
+                <em>扑克牌</em>
               </h1>
               <p className="study-lead">
                 灯亮了。魔术师把 52 张牌摊开，
@@ -342,6 +362,27 @@ export default function Study() {
             <div className="felt-edge" />
           </div>
         </div>
+      ) : finished ? (
+        <section className="victory" aria-labelledby="victory-title">
+          <div className="victory-cards" aria-hidden="true">
+            {deck.slice(0, 5).map((id) => (
+              <Face key={id} id={id} />
+            ))}
+          </div>
+          <div className="victory-medal" aria-hidden="true">
+            <Trophy size={31} />
+          </div>
+          <h1 id="victory-title">恭喜通关！</h1>
+          <p>四道推理题全部答对。现在你能解释这场纸牌魔术了。</p>
+          <div className="lab-controls">
+            <button className="primary-action" onClick={() => show('recap')}>
+              翻看研究结论 <ArrowRight size={17} />
+            </button>
+            <button className="minor" onClick={() => chapterTo(0)}>
+              回看实验
+            </button>
+          </div>
+        </section>
       ) : (
         <div className="magic-layout">
           <section className={`magic-stage scene-${scene}`} aria-label="牌桌故事">
@@ -365,13 +406,7 @@ export default function Study() {
               <>
                 <div className="show-setting">
                   <span>散场后 · 牌桌旁</span>
-                  <h1>
-                    {review
-                      ? passed
-                        ? '同一副牌，新的眼光'
-                        : '这场魔术怎么做到的？'
-                      : chapter?.title}
-                  </h1>
+                  <h1>{review ? '这场魔术怎么做到的？' : chapter?.title}</h1>
                 </div>
                 <img
                   className="show-actor"
@@ -394,14 +429,10 @@ export default function Study() {
                   </div>
                 </div>
                 <Dialogue
-                  speaker="小禾"
+                  speaker={playerIsThinking ? '我心里想' : '小禾'}
                   options={
                     review ? (
-                      finished ? (
-                        <NextReply action={() => show('recap')}>翻看研究结论</NextReply>
-                      ) : (
-                        <NextReply action={() => show('review')}>开始推理</NextReply>
-                      )
+                      <NextReply action={() => show('review')}>开始推理</NextReply>
                     ) : recorded ? (
                       <>
                         <Reply disabled action={() => {}}>
@@ -417,8 +448,11 @@ export default function Study() {
                           >
                             {discussedPeriod
                               ? '已讨论第 4、8、10 次'
-                              : '为什么第 4 次和第 10 次都没复位？'}
+                              : '为什么恰好是第八次？第四次和第十次呢？'}
                           </Reply>
+                        )}
+                        {index === 0 && discussedPeriod && (
+                          <Reply action={() => show('period')}>查看第 4、8、10 次的对照</Reply>
                         )}
                         {(index !== 0 || discussedPeriod) && (
                           <NextReply action={() => chapterTo(index + 1, true)}>
@@ -492,7 +526,7 @@ export default function Study() {
         </p>
       )}
       <footer className="magic-footer">
-        <span>《洗乱》互动研究手记</span>
+        <span>纸牌实验与调查手记</span>
         <div>
           <Link to="/archive">
             延伸实验 <ArrowUpRight size={14} />
@@ -506,7 +540,7 @@ export default function Study() {
       </footer>
       <dialog
         ref={dialog}
-        className={`study-dialog${overlay === 'new-task' ? ' wide-briefing' : ['experiment', 'photo', 'review', 'recap'].includes(overlay ?? '') ? ' wide-story-dialog' : ''}`}
+        className={`study-dialog${overlay === 'new-task' ? ' wide-briefing' : overlay === 'photo' ? ' photo-dialog' : ['experiment', 'period', 'review', 'recap'].includes(overlay ?? '') ? ' wide-story-dialog' : ''}`}
         aria-labelledby="study-dialog-title"
         onCancel={() => show(null)}
       >
@@ -534,9 +568,7 @@ export default function Study() {
             <h2 id={overlay === 'experiment' ? 'study-dialog-title' : undefined}>
               {chapter.title}
             </h2>
-            <p className="experiment-description">
-              {chapter.objective} <span>对应原片 {chapter.time}</span>
-            </p>
+            <p className="experiment-description">{chapter.objective}</p>
             <Experiment key={index} record={record} original={deck} marked={marked[0]} />
           </section>
         )}
@@ -572,6 +604,12 @@ export default function Study() {
             )}
           </>
         )}
+        {overlay === 'period' && (
+          <>
+            <h2 id="study-dialog-title">为什么恰好是第八次？</h2>
+            <PeriodProof deck={deck} />
+          </>
+        )}
         {overlay === 'review' && (
           <>
             <h2 id="study-dialog-title">把魔术讲清楚</h2>
@@ -585,7 +623,7 @@ export default function Study() {
         )}
         {overlay === 'recap' && (
           <section className="end-report">
-            <h2 id="study-dialog-title">{title} · 调查完成</h2>
+            <h2 id="study-dialog-title">通关手记</h2>
             <p>
               魔术师反复执行同一个外洗规则，所以可以保证牌回到照片位置。普通交错是否接近均匀、电脑能覆盖多少牌序，分别要用分布和状态空间来检验。
             </p>

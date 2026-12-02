@@ -6,7 +6,7 @@ function choose(page: Page, name: string) {
 
 async function openShow(page: Page) {
   await page.goto('./');
-  await expect(page).toHaveTitle(/再洗一次，就回来/);
+  await expect(page).toHaveTitle(/玩转扑克牌/);
   await choose(page, '坐到牌桌旁').click();
   await page.getByRole('button', { name: /^交换第 2 位/ }).click();
   await page.getByRole('button', { name: /^交换第 4 位/ }).click();
@@ -18,7 +18,7 @@ async function nextLab(page: Page, next: string) {
   await choose(page, '打开实验台').click();
 }
 
-test('perform the personalized trick, explain it through five experiments and pass the review', async ({
+test('perform the personalized trick, explain it through four experiments and pass the review', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -37,6 +37,7 @@ test('perform the personalized trick, explain it through five experiments and pa
   await choose(page, '拿起照片，逐张核对').click();
   const pairs = page.getByRole('list', { name: '全部 52 个出牌位置' });
   await expect(pairs.locator('.photo-match')).toHaveCount(52);
+  expect(await page.getByRole('dialog').evaluate((el) => el.clientWidth)).toBeGreaterThan(1100);
   await choose(page, '第 7 次').click();
   expect(await pairs.locator('.photo-match').count()).toBeLessThan(52);
   await choose(page, '关闭窗口').click();
@@ -55,17 +56,33 @@ test('perform the personalized trick, explain it through five experiments and pa
   await choose(page, '连续外洗到第八轮').click();
   await expect(page.locator('.lab-result')).toContainText('52 / 52');
   const proof = page.getByRole('region', { name: '为什么恰好是八次' });
-  await expect(proof.getByRole('row', { name: /^第 4 次/ })).toContainText('第 17 位');
-  await expect(proof.getByRole('row', { name: /^第 8 次/ })).toContainText('52 / 52');
-  await expect(proof.getByRole('row', { name: /^第 10 次/ })).toContainText('第 5 位');
+  await expect(proof).toHaveCount(0);
+  expect(
+    await page
+      .locator('.lab-result')
+      .evaluate((el) =>
+        Boolean(
+          document.querySelector('.study-deck')!.compareDocumentPosition(el) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      ),
+  ).toBe(true);
   await choose(page, '记录周期发现').click();
   await expect(choose(page, '已记录这条发现')).toBeDisabled();
   await expect(choose(page, '继续追问 · 混合')).toHaveCount(0);
-  await choose(page, '为什么第 4 次和第 10 次都没复位？').click();
-  await expect(page.locator('.story-speech')).toContainText('第八次才回到第 2 位');
+  await expect(page.locator('.story-speech')).toContainText('我心里想');
+  await choose(page, '为什么恰好是第八次？第四次和第十次呢？').click();
+  await expect(page.locator('.story-speech')).toContainText('第一次回原位是在第八次');
   await expect(choose(page, '已讨论第 4、8、10 次')).toBeDisabled();
+  await choose(page, '查看第 4、8、10 次的对照').click();
+  await expect(proof.getByRole('row', { name: /^第 4 次/ })).toContainText('第 17 位');
+  await expect(proof.getByRole('row', { name: /^第 8 次/ })).toContainText('52 / 52');
+  await expect(proof.getByRole('row', { name: /^第 10 次/ })).toContainText('第 5 位');
+  await choose(page, '关闭窗口').click();
 
   await nextLab(page, '混合');
+  await expect(page.getByRole('dialog')).toContainText('Gilbert–Shannon–Reeds');
+  await expect(page.getByRole('dialog')).toContainText('18 / (18 + 12) = 60%');
   await choose(page, '交错洗一次').click();
   await choose(page, '运行 10,000 组').click();
   await expect(choose(page, '记录混合发现')).toBeEnabled({ timeout: 25_000 });
@@ -73,41 +90,41 @@ test('perform the personalized trick, explain it through five experiments and pa
   await choose(page, '记录混合发现').click();
   await nextLab(page, '概率');
   await expect(page.getByRole('dialog')).toContainText('乘起来就是 52! 种牌序');
-  const plot = page.getByRole('group', { name: '可命中的牌序数与排列总数的对数对比' });
-  await expect(plot).toContainText('可命中的指定牌序数');
-  await expect(plot.locator('.scale-origin')).toBeVisible();
-  await expect(page.locator('.lab-result')).toContainText('1.24 × 10^-68');
-  await choose(page, '撞上任一旧牌序').click();
+  const plot = page.getByRole('group', { name: '洗牌次数与排列总数的对数对比' });
+  await expect(plot).toContainText('独立洗牌次数 M');
+  await expect(page.locator('.lab-result')).toContainText('至少一次');
+  await expect(page.locator('.lab-result')).toContainText('3.13 × 10^-51');
   await choose(page, '拉到 138 亿年').click();
-  await expect(plot).toContainText('可命中的旧牌序数');
-  await expect(plot.locator('.scale-origin')).toHaveCount(0);
   await expect(page.locator('.lab-result')).toContainText('4.32 × 10^-41');
-  await choose(page, '命中指定牌序').click();
-  await expect(plot.locator('.scale-origin')).toBeVisible();
-  await expect(page.locator('.lab-result')).toContainText('1.24 × 10^-68');
-  await choose(page, '撞上任一旧牌序').click();
+  await page.getByText('展开完整数字', { exact: true }).click();
+  await expect(page.locator('.full-numbers')).toContainText(
+    '3,483,959,040,000,000,000,000,000,000',
+  );
+  await choose(page, '现在洗一次，比对历史').click();
+  await expect(plot).toContainText('不同旧牌序数的上限 M');
+  await expect(page.locator('.lab-result')).toContainText('概率上限');
   await choose(page, '记录概率发现').click();
   await nextLab(page, '状态');
-  await choose(page, '翻转权重 8 的位').click();
-  await choose(page, '按种子洗牌').click();
-  await choose(page, '按当前种子再洗').click();
-  await expect(page.getByRole('status')).toContainText('52 个位置全部相同');
+  await expect(page.getByRole('status')).toContainText('两种排法分不到');
+  await choose(page, '3 bit 编号').click();
+  await expect(page.getByRole('status')).toContainText('还空出两个');
   await choose(page, '225 bit').click();
   await expect(page.locator('.lab-result')).toContainText('数量不足');
   await choose(page, '226 bit').click();
-  await expect(page.locator('.lab-result')).toContainText('首次达到');
-  await choose(page, '记录状态发现').click();
+  await expect(page.locator('.lab-result')).toContainText('第一次达到');
+  await choose(page, '记录容量发现').click();
 
   await choose(page, '回到魔术，开始推理').click();
   await choose(page, '回到牌桌').click();
   await choose(page, '开始推理').click();
-  const answers = [/完美外洗八次为 1，/, /3 \/ 8/, /超过 1 时取 1/, /仍要看映射/];
+  const answers = [/完美外洗八次为 1，/, /3 \/ 8/, /超过 1 时取 1/, /公平抽取/];
   for (const [i, answer] of answers.entries()) {
     if (i === 1) {
       await page
         .locator('.review-options')
         .getByRole('button', { name: /因为有两叠牌/ })
         .click();
+      await expect(page.locator('.quiz-feedback')).toContainText('9 / 24 = 3 / 8');
       await choose(page, '重答这一题').click();
       await expect(page.locator('.quiz-progress')).toHaveAttribute(
         'aria-label',
@@ -116,14 +133,16 @@ test('perform the personalized trick, explain it through five experiments and pa
       await expect(page.locator('.quiz-progress .answered')).toHaveCount(1);
     }
     await page.locator('.review-options').getByRole('button', { name: answer }).click();
+    await expect(page.locator('.quiz-feedback')).toContainText('答对了');
+    await expect(page.locator('.quiz-feedback p')).not.toBeEmpty();
     await choose(page, i === answers.length - 1 ? '完成研究' : '下一题').click();
   }
-  await expect(page.getByRole('heading', { name: '同一副牌，新的眼光' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '恭喜通关！' })).toBeVisible();
   const saved = await readSave();
   expect(saved.deck).toEqual(opening);
   expect(saved.evidence).toHaveLength(4);
   await page.reload();
-  await expect(page.getByRole('heading', { name: '同一副牌，新的眼光' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '恭喜通关！' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -167,4 +186,5 @@ test('resume a notebook written before the count chapter was folded into probabi
   await expect(page.getByRole('complementary')).not.toContainText('摆放过三张牌');
   await choose(page, '打开实验台').click();
   await expect(page.getByRole('dialog')).toContainText('乘起来就是 52! 种牌序');
+  await expect(page.getByText(/对应原片|出自原视频|《洗乱》/)).toHaveCount(0);
 });

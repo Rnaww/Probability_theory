@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { PERMUTATIONS, scientific } from '../analysis/permutationAnalysis';
+import { PERMUTATIONS } from '../analysis/permutationAnalysis';
 
 const age = 13_800_000_000;
 const people = 8_000_000_000n;
 const secondsInYear = 31_557_600n;
+export const maxAttempts = BigInt(age) * people * secondsInYear;
 const logPermutations = Math.log10(Number(PERMUTATIONS));
 
 export function ScaleBar({
@@ -26,84 +27,105 @@ export function ScaleBar({
         <strong>{amount}</strong>
       </div>
       <div className="scale-track">
-        {value === 0 ? (
-          <span className="scale-origin" />
-        ) : (
-          <span style={{ width: `${(value / max) * 100}%` }} />
-        )}
+        <span style={{ width: `${(value / max) * 100}%` }} />
       </div>
     </div>
   );
 }
 
+export function exactInteger(n: bigint) {
+  return n.toLocaleString('en-US');
+}
+
+export function FullNumbers({ values }: { values: { label: string; value: bigint }[] }) {
+  return (
+    <details className="math-note full-numbers">
+      <summary>展开完整数字</summary>
+      {values.map(({ label, value }) => (
+        <p key={label}>
+          <strong>{label}</strong>
+          <code>{exactInteger(value)}</code>
+        </p>
+      ))}
+    </details>
+  );
+}
+
+const displayChance = (p: number) => p.toExponential(2).replace('e', ' × 10^');
+
 export function OddsExperiment({ record }: { record: (evidence: string) => void }) {
   const [slider, setSlider] = useState(0);
-  const years = slider === 100 ? age : Math.round(age ** (slider / 100));
   const [mode, setMode] = useState<'specific' | 'history'>('specific');
+  const years = slider === 100 ? age : Math.round(age ** (slider / 100));
   const attempts = BigInt(years) * people * secondsInYear;
   const history = mode === 'history';
-  const possibleMatches = history ? attempts : 1n;
-  const logMatches = Math.log10(Number(possibleMatches));
-  const chance = Number(possibleMatches) / Number(PERMUTATIONS);
+  const oneTry = 1 / Number(PERMUTATIONS);
+  // Evaluate the complement stably even though 1 / 52! is too small to subtract directly from 1.
+  const chance = history
+    ? Number(attempts) * oneTry
+    : -Math.expm1(Number(attempts) * Math.log1p(-oneTry));
   return (
     <>
       <div className="lab-controls">
-        <button
-          className="chip"
-          aria-pressed={mode === 'specific'}
-          onClick={() => setMode('specific')}
-        >
-          命中指定牌序
+        <button className="chip" aria-pressed={!history} onClick={() => setMode('specific')}>
+          反复洗，找这张照片
         </button>
-        <button
-          className="chip"
-          aria-pressed={mode === 'history'}
-          onClick={() => setMode('history')}
-        >
-          撞上任一旧牌序
+        <button className="chip" aria-pressed={history} onClick={() => setMode('history')}>
+          现在洗一次，比对历史
         </button>
       </div>
-      {history && (
-        <>
-          <label className="year-slider">
-            让 80 亿人每人每秒洗一副，连续洗 <strong>{years.toLocaleString('zh-CN')} 年</strong>
-            <input
-              type="range"
-              aria-label="假想连续洗牌年数"
-              min={0}
-              max={100}
-              value={slider}
-              onChange={(e) => setSlider(Number(e.target.value))}
-            />
-          </label>
-          <div className="lab-controls">
-            <button className="minor" onClick={() => setSlider(0)}>
-              从 1 年算起
-            </button>
-            <button className="minor" onClick={() => setSlider(100)}>
-              拉到 138 亿年
-            </button>
-          </div>
-        </>
-      )}
+      <div className="shuffle-rule">
+        {history ? (
+          <p>
+            先把历史洗出的牌序存起来，再均匀洗出一副新牌。只要新牌序出现在这些记录中，就算命中。重复的旧牌序合并成一条。
+          </p>
+        ) : (
+          <>
+            <p>
+              照片固定了 <strong>一种目标牌序</strong>
+              。每次独立、均匀地洗出一副，只看它是否和照片一模一样。洗很多次时，计算的是
+              <strong>至少命中一次</strong>的概率。
+            </p>
+            <p>
+              单次命中率为 1 / 52!。按这个模型一直洗，平均要等 52!
+              次才第一次命中，实际可能早得多，也可能晚得多。
+            </p>
+          </>
+        )}
+      </div>
+      <label className="year-slider">
+        假设 80 亿人每人每秒洗一副，持续 <strong>{years.toLocaleString('en-US')} 年</strong>
+        <input
+          type="range"
+          aria-label="假想连续洗牌年数"
+          min={0}
+          max={100}
+          value={slider}
+          onChange={(e) => setSlider(Number(e.target.value))}
+        />
+      </label>
+      <div className="lab-controls">
+        <button className="minor" onClick={() => setSlider(0)}>
+          从 1 年算起
+        </button>
+        <button className="minor" onClick={() => setSlider(100)}>
+          拉到 138 亿年
+        </button>
+      </div>
       <p className="deck-caption">
-        排出一副牌，第一位有 52 种选法，第二位有 51 种，一直到最后只剩 1 种。乘起来就是 52! 种牌序。
+        第一张有 52 种选法，第二张有 51 种，一直乘到最后只剩 1 种，乘起来就是 52! 种牌序。
       </p>
-      <div
-        className="scale-comparison"
-        role="group"
-        aria-label="可命中的牌序数与排列总数的对数对比"
-      >
+      <div className="scale-comparison" role="group" aria-label="洗牌次数与排列总数的对数对比">
         <ScaleBar
-          label={history ? '可命中的旧牌序数（最多 M 种）' : '可命中的指定牌序数'}
-          value={logMatches}
-          amount={history ? `约 ${scientific(attempts)} 种` : '1 种'}
+          label={history ? '不同旧牌序数的上限 M' : '独立洗牌次数 M'}
+          value={Math.log10(Number(attempts))}
+          amount={`${attempts.toString().length} 位数`}
           max={70}
         />
         <ScaleBar
-          label="所有牌序 52!"
+          label="全部牌序 52!"
           value={logPermutations}
-          amount={scientific(PERMUTATIONS)}
+          amount={`${PERMUTATIONS.toString().length} 位数`}
           max={70}
           muted
         />
@@ -119,30 +141,40 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
         </div>
       </div>
       <div className="lab-result" aria-live="polite">
-        <span>{history ? '命中任一旧记录的概率上限' : '命中一份指定记录的概率'}</span>
+        <span>
+          {history ? '再洗一次，命中任一旧牌序的概率上限' : '独立洗 M 次，至少一次洗回照片的概率'}
+        </span>
         <strong>
-          {history ? 'M / 52!' : '1 / 52!'} ≈ {chance.toExponential(2).replace('e', ' × 10^')}
+          {history ? 'M / 52!' : '1 − (1 − 1 / 52!)ᴹ'} ≈ {displayChance(chance)}
         </strong>
       </div>
-      <p className="deck-caption">
-        {history
-          ? '每次尝试至多增加一种旧牌序。重复的旧牌序只算一种，所以上条标出的是上限。'
-          : '指定的照片只对应一种排列。这一种就标在对数尺的起点。'}
-      </p>
+      <FullNumbers
+        values={[
+          { label: '假想洗牌总次数 M', value: attempts },
+          { label: '全部牌序数 52!', value: PERMUTATIONS },
+        ]}
+      />
       <details className="math-note">
-        <summary>这个估计依赖什么？</summary>
-        <p>
-          把旧记录视为固定，且新牌序相对它们是均匀抽取的。如果旧记录中有 K
-          种不同牌序，命中其中任一份的概率正好是 K / 52!。因为 K 不会超过尝试次数 M，所以用 M
-          给出上限。这与「所有历史样本两两之间有没有碰撞」是两个问题。
-        </p>
+        <summary>概率是怎么算出来的？</summary>
+        {history ? (
+          <p>
+            假如旧记录中有 K 种不同的牌序，均匀洗一次命中的概率是 K / 52!。M 次尝试最多留下 M
+            种，所以用 M / 52! 给出上限。
+          </p>
+        ) : (
+          <p>
+            一次没洗回去的概率是 1 − 1 / 52!。假设每次洗牌相互独立，连续 M
+            次全都没洗回去的概率就是它的 M 次方。用 1
+            减去这个结果，就得到至少一次洗回去的概率。魔术里八次必定复位，依靠的是每轮完全相同的外洗规则。
+          </p>
+        )}
       </details>
       <button
         className="primary-action"
         disabled={years !== age || !history}
         onClick={() =>
           record(
-            `138 亿年内，假想尝试共约 ${scientific(attempts)} 次。均匀洗出的一副新牌命中任一旧牌序的上限约 ${chance.toExponential(2)}。`,
+            `138 亿年内，假想共洗 ${exactInteger(attempts)} 次。再均匀洗出一副新牌，撞上任一旧记录的概率上限约为 ${displayChance(chance)}。`,
           )
         }
       >

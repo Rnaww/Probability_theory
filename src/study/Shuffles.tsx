@@ -122,11 +122,11 @@ export function RiffleExperiment({ record }: { record: (evidence: string) => voi
         </div>
       </div>
       <div className="shuffle-rule">
-        <h3>下一张从哪一叠出来？</h3>
+        <h3>普通交错洗牌的 GSR 模型</h3>
         <p>
-          在普通交错的 GSR
-          模型中，下一张来自上叠的概率等于上叠剩余张数除以两叠剩余总数。比如两叠还剩 18 张和 12
-          张，从上叠取下一张的概率是 18 / 30。
+          GSR 是 Gilbert–Shannon–Reeds
+          的缩写。它用两步模拟手洗牌。先随机把牌切成两叠，然后逐张交错。每一步从某叠出牌的概率等于那叠剩余张数除以两叠总数。上叠剩
+          18 张、下叠剩 12 张时，从上叠出牌的概率是 18 / (18 + 12) = 60%。
         </p>
         {round > 0 && (
           <p>
@@ -260,8 +260,7 @@ export function CycleExperiment({
   const [round, setRound] = useState(0);
   const [verified, setVerified] = useState(false);
   const [auto, setAuto] = useState(false);
-  const rounds = useMemo(() => outShuffleTimeline(base, 10), [base]);
-  const firstCycle = rounds.slice(0, 9);
+  const rounds = useMemo(() => outShuffleTimeline(base), [base]);
   const deck = rounds[round];
   const weaveStart = Math.min(round, 7);
   const toWeave = rounds[weaveStart];
@@ -305,7 +304,7 @@ export function CycleExperiment({
         </p>
       </div>
       <div className="cycle-meter" aria-label="外洗进度">
-        {firstCycle.map((_, index) => (
+        {rounds.map((_, index) => (
           <button
             key={index}
             className="chip"
@@ -369,54 +368,6 @@ export function CycleExperiment({
           <RotateCcw size={15} /> 再换两张作对照
         </button>
       </div>
-      {verified && (
-        <>
-          <div className="lab-result">
-            <span>第八轮核对</span>
-            <strong>52 / 52 个位置复原。换过的两张也回到了你选的位置。</strong>
-          </div>
-          <section className="shuffle-rule period-proof" aria-label="为什么恰好是八次">
-            <h3>为什么恰好是八次？</h3>
-            <p>先追踪起点第 2 张。它在第 0 到第 8 次的位置依次是下面这些。</p>
-            <p className="period-path">
-              {firstCycle.map((cards) => cards.indexOf(base[1]) + 1).join(' → ')}
-            </p>
-            <p>
-              这张牌直到第八次才回来，所以前七次里整副牌都没有复位。第十次相当于复位之后又洗两次，它已经再次离开原位。
-            </p>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">外洗次数</th>
-                  <th scope="col">起点第 2 张现在在哪</th>
-                  <th scope="col">复位张数</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[4, 8, 10].map((step) => (
-                  <tr key={step}>
-                    <th scope="row">第 {step} 次</th>
-                    <td>第 {rounds[step].indexOf(base[1]) + 1} 位</td>
-                    <td>{rounds[step].filter((id, index) => id === base[index]).length} / 52</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p>
-              要解释为什么第八次连其他牌也能回来，可以从 0
-              开始给位置编号。除最后一张固定外，每轮把位置编号乘 2，再取除以 51 的余数。八轮就等于乘
-              2⁸。因为 2⁸ = 256 = 5 × 51 + 1，最后留下的余数就是原来的位置编号。
-            </p>
-            <a
-              href="https://fanchung.ucsd.edu/ron/papers/pre_elmsley.pdf#page=1"
-              target="_blank"
-              rel="noreferrer"
-            >
-              完美洗牌与纸牌魔术的数学资料 ↗
-            </a>
-          </section>
-        </>
-      )}
       <DeckStrip deck={deck} selected={editing ? first : tracked} onSelect={select} />
       <p className="deck-caption">
         {editing
@@ -429,7 +380,7 @@ export function CycleExperiment({
         <div className="route-track">
           <span>{cardLabel(tracked)} 所在的位置</span>
           <div aria-label={`${cardLabel(tracked)} 的位置轨迹`}>
-            {firstCycle.slice(0, verified ? undefined : round + 1).map((cards, index) => (
+            {rounds.slice(0, verified ? undefined : round + 1).map((cards, index) => (
               <span key={index}>
                 {index > 0 && <ArrowRight size={12} />}
                 <b>{cards.indexOf(tracked) + 1}</b>
@@ -438,17 +389,69 @@ export function CycleExperiment({
           </div>
         </div>
       )}
+      {verified && (
+        <div className="lab-result">
+          <span>第八轮核对</span>
+          <strong>52 / 52 个位置复原。换过的两张也回到了你选的位置。</strong>
+        </div>
+      )}
       <button
         className="primary-action"
         disabled={!verified}
         onClick={() =>
           record(
-            `严格外洗 8 轮，52 个位置全部回到对照起点。追踪 ${cardLabel(tracked)} 的位置为 ${firstCycle.map((cards) => cards.indexOf(tracked) + 1).join(' → ')}。`,
+            `严格外洗 8 轮，52 个位置全部回到对照起点。追踪 ${cardLabel(tracked)} 的位置为 ${rounds.map((cards) => cards.indexOf(tracked) + 1).join(' → ')}。`,
           )
         }
       >
         记录周期发现
       </button>
     </>
+  );
+}
+
+export function PeriodProof({ deck: base }: { deck: number[] }) {
+  const rounds = outShuffleTimeline(base, 10);
+  const firstCycle = rounds.slice(0, 9);
+  return (
+    <section className="shuffle-rule period-proof" aria-label="为什么恰好是八次">
+      <p>先追踪起点第 2 张。它在第 0 到第 8 次的位置依次是下面这些。</p>
+      <p className="period-path">
+        {firstCycle.map((cards) => cards.indexOf(base[1]) + 1).join(' → ')}
+      </p>
+      <p>
+        这张牌直到第八次才回来，所以前七次里整副牌都没有复位。第十次相当于复位之后又洗两次，它已经再次离开原位。
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">外洗次数</th>
+            <th scope="col">起点第 2 张现在在哪</th>
+            <th scope="col">复位张数</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[4, 8, 10].map((step) => (
+            <tr key={step}>
+              <th scope="row">第 {step} 次</th>
+              <td>第 {rounds[step].indexOf(base[1]) + 1} 位</td>
+              <td>{rounds[step].filter((id, index) => id === base[index]).length} / 52</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        要解释为什么第八次连其他牌也能回来，可以从 0
+        开始给位置编号。除最后一张固定外，每轮把位置编号乘 2，再取除以 51 的余数。八轮就等于乘
+        2⁸。因为 2⁸ = 256 = 5 × 51 + 1，最后留下的余数就是原来的位置编号。
+      </p>
+      <a
+        href="https://fanchung.ucsd.edu/ron/papers/pre_elmsley.pdf#page=1"
+        target="_blank"
+        rel="noreferrer"
+      >
+        完美洗牌与纸牌魔术的数学资料 ↗
+      </a>
+    </section>
   );
 }

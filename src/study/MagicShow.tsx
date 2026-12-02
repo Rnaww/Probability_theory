@@ -307,8 +307,10 @@ export function PhotoComparison({ deck }: { deck: number[] }) {
           <li key={id} className={id === compared[i] ? 'photo-match' : undefined}>
             <small>{i + 1}</small>
             <span>
-              <b>{cardLabel(id)}</b>
-              <b>{cardLabel(compared[i])}</b>
+              <b className={Math.floor(id / 13) % 2 ? 'photo-red' : undefined}>{cardLabel(id)}</b>
+              <b className={Math.floor(compared[i] / 13) % 2 ? 'photo-red' : undefined}>
+                {cardLabel(compared[i])}
+              </b>
             </span>
           </li>
         ))}
