@@ -4,56 +4,75 @@ function choose(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
 }
 
-async function openFirstExperiment(page: Page) {
+async function openShow(page: Page) {
   await page.goto('./');
-  await choose(page, '洗一副牌').click();
-  await expect(page.getByRole('dialog')).toHaveAttribute('open', '');
-  await expect(page.getByRole('dialog')).toContainText('新任务');
-  await choose(page, '回到牌桌').click();
+  await choose(page, '坐到牌桌旁').click();
+  await page.getByRole('button', { name: /^交换第 2 位/ }).click();
+  await page.getByRole('button', { name: /^交换第 4 位/ }).click();
 }
 
-test('research the same deck through all five experiments and earn a pass only after five correct conclusions', async ({
+async function nextLab(page: Page, next: string) {
+  await choose(page, '继续追问 · ' + next).click();
+  await choose(page, '回到牌桌').click();
+  await choose(page, '打开实验台').click();
+}
+
+test('perform the personalized trick, explain it through five experiments and pass the review', async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await openFirstExperiment(page);
-  const opening = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('deck-study-v1')!).deck,
-  );
-  await expect(page.getByRole('navigation', { name: '研究章节' }).getByText('概率')).toBeVisible();
-  await expect(page.getByRole('button', { name: '02 概率' })).toBeDisabled();
-  await expect(choose(page, '记录排列发现')).toBeDisabled();
-  for (const card of ['♠A', '♥A', '♣A']) await choose(page, '放入 ' + card).click();
-  await expect(choose(page, '放入 ♠A')).toBeDisabled();
-  await expect(page.locator('.lab-result')).toContainText('3 × 2 × 1 = 6');
-  await choose(page, '记录排列发现').click();
-  await expect(choose(page, '已记录')).toBeDisabled();
-  await choose(page, '继续研究 · 概率').click();
-  await choose(page, '回到牌桌').click();
+  await openShow(page);
+  const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('deck-study-v2')!));
+  const opening = (await readSave()).deck;
+  await expect(page.getByRole('img', { name: '突然出现的小禾' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '开始推理' })).toHaveCount(0);
 
-  await choose(page, '拉到 138 亿年').click();
-  await expect(page.locator('.lab-result')).toContainText('4.32 × 10^-41');
-  await choose(page, '记录概率发现').click();
-  await choose(page, '继续研究 · 混合').click();
+  await choose(page, '看他洗前七次').click();
+  await choose(page, '看看第七次的牌').click();
+  await expect(page.locator('.show-round')).toContainText('已洗 7 次');
+  await choose(page, '看他洗第八次').click();
+  await expect(page.locator('.show-round')).toContainText('52 / 52 个位置相同');
+  await choose(page, '拿起照片，逐张核对').click();
+  const pairs = page.getByRole('list', { name: '全部 52 个出牌位置' });
+  await expect(pairs.locator('.photo-match')).toHaveCount(52);
+  await choose(page, '第 7 次').click();
+  expect(await pairs.locator('.photo-match').count()).toBeLessThan(52);
+  await choose(page, '关闭窗口').click();
+
+  await choose(page, '等等……他怎么知道会复原？').click();
+  await choose(page, '他只是碰巧洗回去了？').click();
+  await expect(page.getByRole('img', { name: '突然出现的小禾' })).toBeVisible();
+  await expect(page.locator('.story-speech')).toContainText('之后我们再算碰巧命中的机会');
+  await choose(page, '和小禾一起回放魔术').click();
+  await expect(page.getByRole('dialog')).toContainText('新任务');
   await choose(page, '回到牌桌').click();
+  await choose(page, '打开慢动作回放').click();
+  await expect(page.getByLabel('两叠牌交错的慢动作')).toContainText('上、下、上、下');
+  await expect(choose(page, '记录周期发现')).toBeDisabled();
+  await choose(page, '连续外洗到第八轮').click();
+  await expect(page.locator('.lab-result')).toContainText('52 / 52');
+  await choose(page, '记录周期发现').click();
+  await expect(choose(page, '已记录这条发现')).toBeDisabled();
+
+  await nextLab(page, '混合');
   await choose(page, '交错洗一次').click();
   await choose(page, '运行 10,000 组').click();
   await expect(choose(page, '记录混合发现')).toBeEnabled({ timeout: 25_000 });
   await expect(page.locator('.results-table')).toContainText('均匀基准');
   await choose(page, '记录混合发现').click();
-  await choose(page, '继续研究 · 周期').click();
-  await choose(page, '回到牌桌').click();
+  await nextLab(page, '计数');
+  await expect(choose(page, '记录排列发现')).toBeDisabled();
+  for (const card of ['♠A', '♥A', '♣A']) await choose(page, '放入 ' + card).click();
+  await expect(choose(page, '放入 ♠A')).toBeDisabled();
+  await expect(page.locator('.lab-result')).toContainText('3 × 2 × 1 = 6');
+  await choose(page, '记录排列发现').click();
 
-  await expect(choose(page, '完美外洗一次')).toBeDisabled();
-  await page.getByRole('button', { name: /^第 2 位，/ }).click();
-  await page.getByRole('button', { name: /^第 3 位，/ }).click();
-  await choose(page, '连续外洗到第八轮').click();
-  await expect(page.locator('.lab-result')).toContainText('52 / 52');
-  await choose(page, '记录周期发现').click();
-  await choose(page, '继续研究 · 状态').click();
-  await choose(page, '回到牌桌').click();
-
+  await nextLab(page, '概率');
+  await choose(page, '拉到 138 亿年').click();
+  await expect(page.locator('.lab-result')).toContainText('4.32 × 10^-41');
+  await choose(page, '记录概率发现').click();
+  await nextLab(page, '状态');
   await choose(page, '翻转权重 8 的位').click();
   await choose(page, '按种子洗牌').click();
   await choose(page, '按当前种子再洗').click();
@@ -63,40 +82,47 @@ test('research the same deck through all five experiments and earn a pass only a
   await choose(page, '226 bit').click();
   await expect(page.locator('.lab-result')).toContainText('首次达到');
   await choose(page, '记录状态发现').click();
-  await choose(page, '开始结论验证').click();
-  await choose(page, '回到牌桌').click();
 
+  await choose(page, '回到魔术，开始推理').click();
+  await choose(page, '回到牌桌').click();
+  await choose(page, '开始推理').click();
   await page
     .locator('.review-options')
-    .getByRole('button', { name: /1 \/ 2⁵²/ })
+    .getByRole('button', { name: /偷偷把牌按花色/ })
     .click();
   await choose(page, '从第一题重试').click();
   await expect(page.locator('.quiz-progress')).toHaveAttribute('aria-label', '第 1 题，共 5 题');
-  const answers = [/1 \/ 52!$/, /上限取 1/, /逐步|趋向均匀/, /回到各自的起点/, /仍要看映射/];
+  const answers = [
+    /完美外洗八次/,
+    /随机切点和落牌组合/,
+    /1 \/ 52!$/,
+    /超过 1 时取 1/,
+    /仍要看映射/,
+  ];
   for (const [i, answer] of answers.entries()) {
     await page.locator('.review-options').getByRole('button', { name: answer }).click();
     await choose(page, i === 4 ? '完成研究' : '下一题').click();
   }
-  await expect(page.getByRole('heading', { name: '回到你的第一副牌' })).toBeVisible();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('deck-study-v1')!));
+  await expect(page.getByRole('heading', { name: '同一副牌，新的眼光' })).toBeVisible();
+  const saved = await readSave();
   expect(saved.deck).toEqual(opening);
   expect(saved.evidence).toHaveLength(5);
   await page.reload();
-  await expect(page.getByRole('heading', { name: '回到你的第一副牌' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '同一副牌，新的眼光' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('mobile lab, tools, and 52-card view fit in the viewport', async ({ page }) => {
+test('mobile show keeps the initial photo and resumes before the seventh shuffle', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openFirstExperiment(page);
-  await choose(page, '当前任务').click();
-  await expect(page.getByRole('dialog')).toContainText('逐张放进空位');
-  await choose(page, '继续研究').click();
-  await choose(page, '我的开场牌序').click();
+  await openShow(page);
+  await page.getByRole('button', { name: '查看起点照片', exact: true }).click();
   await expect(page.locator('.study-dialog .paper-card')).toHaveCount(52);
+  await expect(choose(page, '第 8 次')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await choose(page, '关闭窗口').click();
-  await choose(page, '9 张牌').click();
-  await expect(page.getByRole('button', { name: /^放入 / })).toHaveCount(9);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.reload();
+  await expect(choose(page, '看他洗前七次')).toBeVisible();
+  await page.getByRole('button', { name: /^手记/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('调查手记');
 });

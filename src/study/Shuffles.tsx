@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { orderedDeck, analyzeDeck, sameDeck } from '../analysis/sequenceAnalysis';
 import { riffleShuffleTrace } from '../algorithms/riffleShuffle';
-import { perfectOutShuffle } from '../algorithms/perfectOutShuffle';
+import { outShuffleTimeline } from '../algorithms/perfectOutShuffle';
 import { cryptoRandom } from '../algorithms/randomGenerator';
 import { cardLabel } from '../components/cardData';
 import type { BatchResult } from '../analysis/shuffleStatistics';
-import { DeckStrip } from './cards';
+import { DeckStrip, Face } from './cards';
 
 type ProgressMessage =
   | { type: 'progress'; value: number }
@@ -232,22 +232,26 @@ export function RiffleExperiment({ record }: { record: (evidence: string) => voi
   );
 }
 
-function buildCycle(deck: number[]) {
-  const rounds = [deck];
-  for (let i = 0; i < 8; i++) rounds.push(perfectOutShuffle(rounds[i]));
-  return rounds;
-}
-
-export function CycleExperiment({ record }: { record: (evidence: string) => void }) {
-  const [base, setBase] = useState(() => orderedDeck());
+export function CycleExperiment({
+  record,
+  original,
+  marked,
+}: {
+  record: (evidence: string) => void;
+  original: number[];
+  marked: number;
+}) {
+  const [base, setBase] = useState(original);
+  const [editing, setEditing] = useState(false);
   const [first, setFirst] = useState<number>();
-  const [tracked, setTracked] = useState(1);
+  const [tracked, setTracked] = useState(marked);
   const [round, setRound] = useState(0);
   const [verified, setVerified] = useState(false);
   const [auto, setAuto] = useState(false);
-  const changed = !sameDeck(base, orderedDeck());
-  const rounds = buildCycle(base);
+  const rounds = useMemo(() => outShuffleTimeline(base), [base]);
   const deck = rounds[round];
+  const weaveStart = Math.min(round, 7);
+  const toWeave = rounds[weaveStart];
   const matches = deck.filter((id, index) => id === base[index]).length;
 
   useEffect(() => {
@@ -258,20 +262,24 @@ export function CycleExperiment({ record }: { record: (evidence: string) => void
   useEffect(() => {
     if (round !== 8) return;
     setAuto(false);
-    if (changed) setVerified(true);
-  }, [round, changed]);
+    setVerified(sameDeck(deck, base));
+  }, [round, deck, base]);
 
   function select(id: number) {
-    if (changed) return setTracked(id);
+    if (!editing) return setTracked(id);
     if (first === undefined || first === id) {
       setFirst(first === id ? undefined : id);
       return;
     }
     const next = [...base];
-    [next[first], next[id]] = [next[id], next[first]];
+    const left = next.indexOf(first),
+      right = next.indexOf(id);
+    [next[left], next[right]] = [next[right], next[left]];
     setBase(next);
     setFirst(undefined);
     setTracked(id);
+    setEditing(false);
+    setVerified(false);
   }
 
   return (
@@ -290,15 +298,66 @@ export function CycleExperiment({ record }: { record: (evidence: string) => void
           </button>
         ))}
       </div>
-      <DeckStrip deck={deck} selected={changed ? tracked : first} onSelect={select} />
+      {!editing && (
+        <div className="weave-demo" aria-label="两叠牌交错的慢动作">
+          <div>
+            <span>第 {weaveStart + 1} 次取牌 · 每叠只显示前四张</span>
+            <div className="weave-packets">
+              {[0, 26].map((start, i) => (
+                <div key={start} className="weave-line">
+                  <small>{i === 0 ? '上半叠' : '下半叠'}</small>
+                  {toWeave.slice(start, start + 4).map((id) => (
+                    <Face key={id} id={id} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <ArrowRight className="weave-arrow" size={19} />
+          <div className="weave-line weave-result">
+            <span>上、下、上、下……</span>
+            <div>
+              {rounds[weaveStart + 1].slice(0, 8).map((id) => (
+                <Face key={id} id={id} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="lab-controls">
+        <button
+          className="primary-action"
+          disabled={editing || auto || round >= 8}
+          onClick={() => setRound(round + 1)}
+        >
+          完美外洗一次
+        </button>
+        <button className="minor" disabled={editing || round >= 8} onClick={() => setAuto(!auto)}>
+          {auto ? '暂停' : '连续外洗到第八轮'}
+        </button>
+        <button
+          className="minor"
+          disabled={editing}
+          onClick={() => {
+            setAuto(false);
+            setRound(0);
+            setEditing(true);
+            setFirst(undefined);
+            setVerified(false);
+          }}
+        >
+          <RotateCcw size={15} /> 再换两张作对照
+        </button>
+      </div>
+      <DeckStrip deck={deck} selected={editing ? first : tracked} onSelect={select} />
       <p className="deck-caption">
-        {!changed
+        {editing
           ? first === undefined
             ? '点击两张不同的牌，把它们交换，做一个你自定的起始牌序。'
             : `已选 ${cardLabel(first)}，再选另一张。`
-          : `自定起点已保存。第 ${round} 轮，${matches} / 52 个位置与起点相同。点任意牌可追踪它的路线。`}
+          : `对照起点是你拍的照片或重新换过的牌。第 ${round} 轮，${matches} / 52 个位置与起点相同。点任意牌可追踪它的路线。`}
       </p>
-      {changed && (
+      {!editing && (
         <div className="route-track">
           <span>{cardLabel(tracked)} 所在的位置</span>
           <div aria-label={`${cardLabel(tracked)} 的位置轨迹`}>
@@ -311,31 +370,6 @@ export function CycleExperiment({ record }: { record: (evidence: string) => void
           </div>
         </div>
       )}
-      <div className="lab-controls">
-        <button
-          className="primary-action"
-          disabled={!changed || auto || round >= 8}
-          onClick={() => setRound(round + 1)}
-        >
-          完美外洗一次
-        </button>
-        <button className="minor" disabled={!changed || round >= 8} onClick={() => setAuto(!auto)}>
-          {auto ? '暂停' : '连续外洗到第八轮'}
-        </button>
-        <button
-          className="minor"
-          disabled={!changed && first === undefined}
-          onClick={() => {
-            setAuto(false);
-            setRound(0);
-            setBase(orderedDeck());
-            setFirst(undefined);
-            setVerified(false);
-          }}
-        >
-          <RotateCcw size={15} /> 重设起点
-        </button>
-      </div>
       <details className="math-note" open={verified || undefined}>
         <summary>八从哪里来？</summary>
         <p>
@@ -343,6 +377,13 @@ export function CycleExperiment({ record }: { record: (evidence: string) => void
           51)，所以八轮后所有位置复原。0 &lt; k &lt; 8 时 2ᵏ mod 51 都不等于
           1，因此整副牌的周期恰好是 8。
         </p>
+        <a
+          href="https://fanchung.ucsd.edu/ron/papers/pre_elmsley.pdf#page=1"
+          target="_blank"
+          rel="noreferrer"
+        >
+          完美洗牌与纸牌魔术的数学资料 ↗
+        </a>
       </details>
       {verified && (
         <div className="lab-result">
@@ -355,7 +396,7 @@ export function CycleExperiment({ record }: { record: (evidence: string) => void
         disabled={!verified}
         onClick={() =>
           record(
-            `先交换两张牌，再严格外洗 8 轮，52 个位置全部回到我设置的起点。追踪 ${cardLabel(tracked)}：${rounds.map((cards) => cards.indexOf(tracked) + 1).join(' → ')}。`,
+            `严格外洗 8 轮，52 个位置全部回到对照起点。追踪 ${cardLabel(tracked)} 的位置为 ${rounds.map((cards) => cards.indexOf(tracked) + 1).join(' → ')}。`,
           )
         }
       >

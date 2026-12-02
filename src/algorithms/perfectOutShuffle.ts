@@ -9,3 +9,9 @@ export function perfectOutShuffle(deck: readonly number[]): number[] {
 export function outPosition(position: number, size = 52): number {
   return position === size - 1 ? position : (2 * position) % (size - 1);
 }
+
+export function outShuffleTimeline(deck: number[], count = 8): number[][] {
+  const rounds = [deck];
+  for (let i = 0; i < count; i++) rounds.push(perfectOutShuffle(rounds[i]));
+  return rounds;
+}

@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
+  Camera,
   Check,
   Layers2,
   NotebookPen,
   RotateCcw,
-  Shuffle,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { fisherYates } from '../algorithms/fisherYates';
@@ -16,33 +16,68 @@ import { cryptoRandom } from '../algorithms/randomGenerator';
 import { orderedDeck } from '../analysis/sequenceAnalysis';
 import { cardLabel } from '../components/cardData';
 import { chapters, quiz } from './chapters';
-import { CardFan, DeckStrip, Face } from './cards';
+import { CardFan, Face } from './cards';
 import { CountExperiment, OddsExperiment } from './Numbers';
 import { CycleExperiment, RiffleExperiment } from './Shuffles';
 import { SeedExperiment } from './Seeds';
+import {
+  Dialogue,
+  MagicShow,
+  NextReply,
+  PhotoComparison,
+  Reply,
+  showScenes,
+  type ShowScene,
+} from './MagicShow';
 import './study.css';
+import './story.css';
 
 const experiments = [
+  CycleExperiment,
+  RiffleExperiment,
   CountExperiment,
   OddsExperiment,
-  RiffleExperiment,
-  CycleExperiment,
   SeedExperiment,
 ];
-const videoTimes = ['00:06–00:29', '00:30–00:46', '00:46–01:06', '01:06–01:29', '01:30–01:55'];
-const studyKey = 'deck-study-v1';
-type Notebook = { deck: number[]; evidence: string[]; index: number; passed: boolean };
-const blank: Notebook = { deck: [], evidence: [], index: -1, passed: false };
-type Overlay = 'task' | 'new-task' | 'notes' | 'deck' | 'reset' | null;
+const studyKey = 'deck-study-v2';
+type Notebook = {
+  deck: number[];
+  evidence: string[];
+  scene: 'cover' | ShowScene;
+  index: number;
+  marked: number[];
+  doubt: number;
+  passed: boolean;
+};
+const blank: Notebook = {
+  deck: [],
+  evidence: [],
+  scene: 'cover',
+  index: 0,
+  marked: [],
+  doubt: -1,
+  passed: false,
+};
+type Overlay =
+  'task' | 'new-task' | 'notes' | 'photo' | 'experiment' | 'review' | 'recap' | 'reset' | null;
+
+function validCard(id: unknown): id is number {
+  return typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < 52;
+}
 
 function load(): Notebook {
   try {
     const saved = JSON.parse(localStorage.getItem(studyKey) ?? 'null');
     if (
-      !Array.isArray(saved?.deck) ||
+      !showScenes.includes(saved?.scene) ||
+      !Array.isArray(saved.deck) ||
       saved.deck.length !== 52 ||
+      !saved.deck.every(validCard) ||
       new Set(saved.deck).size !== 52 ||
-      !saved.deck.every((id: number) => Number.isInteger(id) && id >= 0 && id < 52) ||
+      !Array.isArray(saved.marked) ||
+      saved.marked.length !== (saved.scene === 'choose' ? 0 : 2) ||
+      !saved.marked.every(validCard) ||
+      new Set(saved.marked).size !== saved.marked.length ||
       !Array.isArray(saved.evidence) ||
       saved.evidence.length > chapters.length ||
       !saved.evidence.every((entry: unknown) => typeof entry === 'string') ||
@@ -55,6 +90,12 @@ function load(): Notebook {
   } catch {
     return blank;
   }
+}
+
+function highlight(line: string) {
+  return line
+    .split(/(【[^】]+】)/g)
+    .map((part, i) => (part.startsWith('【') ? <mark key={i}>{part.slice(1, -1)}</mark> : part));
 }
 
 function shuffleChoices(index: number) {
@@ -132,20 +173,20 @@ function EvidenceList({ evidence }: { evidence: string[] }) {
 
 export default function Study() {
   const [notebook, setNotebook] = useState(load);
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [overlay, show] = useState<Overlay>(null);
+  const [experimentOpen, setExperimentOpen] = useState(false);
   const [storageAvailable, setStorageAvailable] = useState(true);
-  const [revisiting, setRevisiting] = useState(false);
   const [copyState, setCopyState] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const { deck, evidence, index, passed } = notebook;
+  const { deck, scene, marked, doubt, index, evidence, passed } = notebook;
+  const cover = scene === 'cover';
+  const research = scene === 'research';
+  const review = research && index === chapters.length;
+  const finished = review && passed;
+  const magicSeen = scene !== 'cover' && showScenes.indexOf(scene) >= showScenes.indexOf('reveal');
   const chapter = chapters[index];
   const Experiment = experiments[index];
-  const isOpening = index < 0;
-  const review = index === chapters.length;
   const recorded = evidence[index];
-  const completed = passed && review;
-  const strip = isOpening ? orderedDeck() : deck;
 
   useEffect(() => {
     try {
@@ -154,332 +195,388 @@ export default function Study() {
       setStorageAvailable(false);
     }
   }, [notebook]);
+
   useEffect(() => {
-    if (overlay && !dialog.current?.open) dialog.current?.showModal();
-    else if (!overlay) dialog.current?.close();
+    const node = dialog.current;
+    if (overlay && !node?.open) node?.showModal();
+    else if (!overlay) node?.close();
+    if (node) node.scrollTop = 0;
   }, [overlay]);
 
-  function go(to: number, announce = false) {
-    setNotebook((previous) => ({ ...previous, index: to }));
-    setOverlay(announce ? 'new-task' : null);
-    setRevisiting(false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
-  }
   function start() {
-    setNotebook({ ...blank, deck: fisherYates(orderedDeck(), cryptoRandom()), index: 0 });
-    setOverlay('new-task');
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    setNotebook({ ...blank, deck: fisherYates(orderedDeck(), cryptoRandom()), scene: 'choose' });
+  }
+  function swap([left, right]: [number, number]) {
+    setNotebook((previous) => {
+      const next = [...previous.deck];
+      [next[left], next[right]] = [next[right], next[left]];
+      return { ...previous, deck: next, marked: [next[left], next[right]], scene: 'ready' };
+    });
+  }
+  function go(scene: ShowScene) {
+    setNotebook((previous) => ({ ...previous, scene }));
+  }
+  function chapterTo(next: number, announce = false) {
+    setNotebook((previous) => ({ ...previous, scene: 'research', index: next }));
+    setExperimentOpen(false);
+    show(announce ? 'new-task' : null);
+  }
+  function openExperiment() {
+    setExperimentOpen(true);
+    show('experiment');
   }
   function record(note: string) {
-    if (revisiting) {
-      setRevisiting(false);
-      return;
-    }
     setNotebook((previous) =>
       previous.index === previous.evidence.length
         ? { ...previous, evidence: [...previous.evidence, note] }
         : previous,
     );
+    setExperimentOpen(false);
+    show(null);
   }
   function reset() {
     setNotebook(blank);
-    setOverlay(null);
+    setExperimentOpen(false);
     setCopyState('');
-    setRevisiting(false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    show(null);
+  }
+  function finish() {
+    setNotebook((previous) => ({ ...previous, passed: true }));
+    show(null);
   }
   async function copy() {
     try {
       await navigator.clipboard.writeText(
-        ['一副牌的宇宙 · 研究笔记', ...evidence, '开场牌序 ' + deck.map(cardLabel).join(' ')].join(
+        ['第八次洗牌 · 研究笔记', '照片牌序 ' + deck.map(cardLabel).join(' '), ...evidence].join(
           '\n\n',
         ),
       );
       setCopyState('已复制研究笔记。');
     } catch {
-      setCopyState('浏览器未允许复制。可以打印研究笔记。');
+      setCopyState('请在总结中选中文字复制，或打印成 PDF。');
     }
   }
+
+  const task = review
+    ? {
+        title: '把魔术讲清楚',
+        objective: '用五道单选还原经过。五题全部选对即完成，答错从第一题重试。',
+      }
+    : chapter;
   const guideLine = review
     ? passed
-      ? '下次洗牌时，可以先问两个问题。它有多少种可能？用什么机制从中挑选？'
-      : '笔记在你手边。选能被实验支持的解释。'
-    : chapter && (recorded ? chapter.after : chapter.guide);
-  const taskTitle = review ? '用证据回答五个问题' : chapter?.title;
-  const taskGoal = review
-    ? '答题时可以翻看笔记。五道单选全部答对才完成。答错从第一题重试。'
-    : chapter?.objective;
+      ? '我把照片还给你。现在，你知道他怎么让牌回来，也知道平时怎样判断一副牌有没有被洗匀。'
+      : '把照片放在桌上。先说清这场魔术是怎么做到的，再看看你的解释能不能用到普通洗牌和电脑。'
+    : recorded
+      ? chapter?.after
+      : chapter?.guide;
 
   return (
-    <main
-      className={`deck-study${isOpening ? ' study-opening' : ''}${completed ? ' study-complete' : ''}`}
-    >
+    <main className={`deck-study magic-study${cover ? ' magic-cover' : ''}`}>
       <header className="study-header">
         <div className="study-brand">
           <span>
             <Layers2 size={20} strokeWidth={1.55} />
           </span>
-          一副牌的宇宙
+          第八次洗牌
         </div>
         <div className="study-tools">
-          {!isOpening && !completed && (
-            <button onClick={() => setOverlay('task')}>
+          {research && !finished && (
+            <button onClick={() => show('task')}>
               <span className="task-dot" /> 当前任务
             </button>
           )}
-          <button onClick={() => setOverlay('notes')}>
-            <NotebookPen size={18} /> 研究笔记 <span className="note-count">{evidence.length}</span>
+          {marked.length === 2 && (
+            <button onClick={() => show('photo')} aria-label="查看起点照片">
+              <Camera size={17} />
+            </button>
+          )}
+          <button className="story-notes-toggle" onClick={() => show('notes')}>
+            <NotebookPen size={17} /> 手记{' '}
+            <span className="note-count">{evidence.length + Number(magicSeen)}</span>
           </button>
         </div>
       </header>
-      <div className="study-container">
-        <nav className="study-nav" aria-label="研究章节">
-          {chapters.map((item, i) => (
-            <button
-              key={item.nav}
-              aria-current={index === i ? 'step' : undefined}
-              disabled={isOpening || i > evidence.length}
-              onClick={() => go(i)}
-            >
-              <span>{i < evidence.length ? <Check size={14} /> : `0${i + 1}`}</span>
-              {item.nav}
-            </button>
-          ))}
-          <button
-            aria-current={review ? 'step' : undefined}
-            disabled={evidence.length !== chapters.length}
-            onClick={() => go(chapters.length)}
-          >
-            <span>{passed ? <Check size={14} /> : '06'}</span>结论
-          </button>
-        </nav>
-        {isOpening ? (
+      {cover ? (
+        <div className="study-container magic-intro">
           <div className="study-hero">
             <div className="opening-texture" />
             <div className="study-hero-copy">
               <p className="study-kicker">
-                <span /> 从一副普通的 52 张牌开始
+                <span /> 小剧场 · 纸牌魔术
               </p>
-              <h1 ref={heading} tabIndex={-1}>
-                一副牌的
+              <h1>
+                第八次
                 <br />
-                <em>宇宙</em>
+                <em>洗牌</em>
               </h1>
               <p className="study-lead">
-                你刚洗出的这一副牌，
+                灯亮了。魔术师把 52 张牌摊开，
                 <br className="hero-break" />
-                也许是宇宙里的第一次。
+                示意你到桌边来。
               </p>
               <button className="primary-action" onClick={start}>
-                <Shuffle size={20} /> 洗一副牌 <ArrowRight size={18} />
+                坐到牌桌旁 <ArrowRight size={18} />
               </button>
             </div>
             <div className="hero-fan">
-              <CardFan deck={strip} faceUp={false} />
+              <CardFan deck={orderedDeck()} faceUp={false} />
             </div>
             <div className="felt-edge" />
           </div>
-        ) : (
-          <>
-            <div className="research-heading">
-              <div>
-                <p className="study-kicker">
-                  <span />{' '}
-                  {review
-                    ? passed
-                      ? '研究完成'
-                      : '结论验证'
-                    : `实验 0${index + 1} / 05 · ${chapter.nav}`}
-                </p>
-                <h1 ref={heading} tabIndex={-1}>
-                  {review ? (passed ? '回到你的第一副牌' : '这些证据能说明什么？') : chapter.title}
-                </h1>
-              </div>
-              <button className="minor original-deck" onClick={() => setOverlay('deck')}>
-                <span className="opening-preview" aria-hidden="true">
-                  {deck.slice(0, 5).map((id) => (
-                    <i key={id}>{cardLabel(id)}</i>
-                  ))}
-                </span>
-                我的开场牌序
-              </button>
-            </div>
-            <div className="research-grid">
-              <section
-                className="experiment-surface"
-                aria-label={review ? '研究结论' : chapter.title}
-              >
-                {Experiment && (!recorded || revisiting) && (
-                  <Experiment key={index} record={record} />
-                )}
-                {revisiting && (
-                  <button className="minor" onClick={() => setRevisiting(false)}>
-                    结束重做，查看已记录结果
-                  </button>
-                )}
-                {chapter && recorded && !revisiting && (
-                  <>
-                    <div className="recorded-result">
-                      <Check size={28} />
-                      <h2>发现已收录</h2>
-                      <p>{recorded}</p>
-                    </div>
-                    <div className="lab-controls">
-                      <button className="minor" disabled>
-                        <Check size={16} /> 已记录
-                      </button>
-                      <button className="minor" onClick={() => setRevisiting(true)}>
-                        重做实验
-                      </button>
-                      <button className="primary-action" onClick={() => go(index + 1, true)}>
-                        {index + 1 === chapters.length
-                          ? '开始结论验证'
-                          : `继续研究 · ${chapters[index + 1].nav}`}
-                        <ArrowRight size={17} />
-                      </button>
-                    </div>
-                  </>
-                )}
-                {review && !passed && (
-                  <Review
-                    finish={() => setNotebook((previous) => ({ ...previous, passed: true }))}
-                  />
-                )}
-                {completed && (
-                  <section className="end-report">
-                    <h2>你能解释这副牌为什么特别了。</h2>
-                    <p>
-                      牌序新颖、洗牌充分、机制可预测，是三个可以分别检验的问题。这副牌在开场由浏览器随机源和
-                      Fisher–Yates 抽出。一旦改用别的机制，关于它的概率结论也要重新检查。
-                    </p>
-                    <div className="last-cards">
-                      {deck.slice(0, 7).map((id) => (
-                        <Face key={id} id={id} />
-                      ))}
-                    </div>
-                    <EvidenceList evidence={evidence} />
-                    <div className="lab-controls">
-                      <button className="primary-action" onClick={copy}>
-                        复制研究笔记
-                      </button>
-                      <button className="minor" onClick={() => window.print()}>
-                        打印 / 保存 PDF
-                      </button>
-                    </div>
-                    {copyState && <p role="status">{copyState}</p>}
-                  </section>
-                )}
-              </section>
-              <aside className="story-column">
-                <section className="guide-scene">
-                  <div className="guide-portrait">
-                    <img
-                      src={
-                        import.meta.env.BASE_URL +
-                        `stage/xiaohe-${recorded || passed ? 'react' : 'calm'}.svg`
-                      }
-                      alt=""
-                    />
-                    <span>小禾</span>
+        </div>
+      ) : (
+        <div className="magic-layout">
+          <section className={`magic-stage scene-${scene}`} aria-label="牌桌故事">
+            <div className="theatre-curtain" aria-hidden="true" />
+            <div className="theatre-felt" aria-hidden="true" />
+            {!research ? (
+              <MagicShow
+                scene={scene}
+                deck={deck}
+                marked={marked}
+                doubt={doubt}
+                go={go}
+                swap={swap}
+                compare={() => show('photo')}
+                chooseDoubt={(next) =>
+                  setNotebook((previous) => ({ ...previous, doubt: next, scene: 'visitor' }))
+                }
+                begin={() => chapterTo(0, true)}
+              />
+            ) : (
+              <>
+                <div className="show-setting">
+                  <span>散场后 · 牌桌旁</span>
+                  <h1>
+                    {review
+                      ? passed
+                        ? '同一副牌，新的眼光'
+                        : '这场魔术怎么做到的？'
+                      : chapter?.title}
+                  </h1>
+                </div>
+                <img
+                  className="show-actor"
+                  src={
+                    import.meta.env.BASE_URL +
+                    `stage/xiaohe-${recorded || passed ? 'react' : 'calm'}.svg`
+                  }
+                  alt="小禾"
+                />
+                <div className="show-spread research-hand" aria-label="照片里的牌">
+                  <div className="show-round">
+                    <Camera size={15} /> 你刚才拍下的照片
                   </div>
-                  <div className="guide-speech">
-                    {chapter && index === 0 && !recorded && (
-                      <p className="guide-intro">桌灯晃了一下。桌边多了一个人。</p>
-                    )}
-                    <p>
-                      {guideLine
-                        ?.split(/(【[^】]+】)/g)
-                        .map((part, i) =>
-                          part.startsWith('【') ? <mark key={i}>{part.slice(1, -1)}</mark> : part,
-                        )}
-                    </p>
-                    {chapter && <span className="film-time">对应《洗乱》 {videoTimes[index]}</span>}
+                  <div className="show-hand">
+                    {deck.slice(0, 7).map((id) => (
+                      <div key={id} className={marked.includes(id) ? 'marked-card' : undefined}>
+                        <Face id={id} />
+                      </div>
+                    ))}
                   </div>
-                </section>
-                <section className="compact-notebook">
-                  <h2>
-                    <BookOpen size={18} /> 当前记录
-                  </h2>
-                  {evidence.length ? (
-                    <EvidenceList evidence={evidence} />
-                  ) : (
-                    <p>完成实验后，发现会记在这里。</p>
-                  )}
-                </section>
-              </aside>
-            </div>
-          </>
-        )}
-        {!storageAvailable && (
-          <p role="status" className="study-storage">
-            本机存储暂不可用，刷新后可能丢失当前进度。
-          </p>
-        )}
-        <footer className="study-footer">
-          <span>《洗乱》互动研究手记</span>
-          <div>
-            <Link to="/archive">
-              延伸实验 <ArrowUpRight size={14} />
-            </Link>
-            {!isOpening && (
-              <button onClick={() => setOverlay('reset')}>
-                <RotateCcw size={14} /> 重新开始
-              </button>
+                </div>
+                <Dialogue
+                  speaker="小禾"
+                  options={
+                    review ? (
+                      finished ? (
+                        <NextReply action={() => show('recap')}>翻看研究结论</NextReply>
+                      ) : (
+                        <NextReply action={() => show('review')}>开始推理</NextReply>
+                      )
+                    ) : recorded ? (
+                      <>
+                        <Reply disabled action={() => {}}>
+                          已记录这条发现
+                        </Reply>
+                        <Reply action={openExperiment}>再做一次实验</Reply>
+                        <NextReply action={() => chapterTo(index + 1, true)}>
+                          {index + 1 === chapters.length
+                            ? '回到魔术，开始推理'
+                            : `继续追问 · ${chapters[index + 1].nav}`}
+                        </NextReply>
+                      </>
+                    ) : (
+                      <NextReply action={openExperiment}>
+                        {index === 0 ? '打开慢动作回放' : '打开实验台'}
+                      </NextReply>
+                    )
+                  }
+                >
+                  {highlight(guideLine ?? '')}
+                </Dialogue>
+              </>
             )}
-          </div>
-        </footer>
-      </div>
+          </section>
+          <aside className="stage-notebook" aria-label="手记">
+            <h2>
+              <NotebookPen size={21} /> 手记
+            </h2>
+            {magicSeen ? (
+              <>
+                <div className="magic-observation">
+                  <strong>开场观察</strong>
+                  <p>
+                    洗前我换了 {marked.map(cardLabel).join(' 和 ')}。第七次和照片不同，第八次{' '}
+                    {deck.length} 张全部复原。
+                  </p>
+                  <button onClick={() => show('photo')}>
+                    查看照片 <ArrowUpRight size={13} />
+                  </button>
+                </div>
+                <EvidenceList evidence={evidence} />
+              </>
+            ) : (
+              <p>先看表演。有值得记下的地方，手记会留住它。</p>
+            )}
+            {research && (
+              <nav className="story-chapters" aria-label="已解锁的调查">
+                {chapters.map((item, i) => (
+                  <button
+                    key={item.nav}
+                    aria-current={i === index ? 'step' : undefined}
+                    disabled={i > evidence.length}
+                    onClick={() => chapterTo(i)}
+                  >
+                    {i < evidence.length ? <Check size={13} /> : <span>{i + 1}</span>}
+                    {item.nav}
+                  </button>
+                ))}
+                <button
+                  aria-current={review ? 'step' : undefined}
+                  disabled={evidence.length !== chapters.length}
+                  onClick={() => chapterTo(chapters.length)}
+                >
+                  推理
+                </button>
+              </nav>
+            )}
+          </aside>
+        </div>
+      )}
+      {!storageAvailable && (
+        <p role="status" className="study-storage">
+          本机保存不可用，刷新前请保留当前页面。
+        </p>
+      )}
+      <footer className="magic-footer">
+        <span>《洗乱》互动研究手记</span>
+        <div>
+          <Link to="/archive">
+            延伸实验 <ArrowUpRight size={14} />
+          </Link>
+          {!cover && (
+            <button onClick={() => show('reset')}>
+              <RotateCcw size={14} /> 重新开始
+            </button>
+          )}
+        </div>
+      </footer>
       <dialog
         ref={dialog}
-        className={`study-dialog${overlay === 'new-task' ? ' wide-briefing' : overlay === 'deck' ? ' full-deck-dialog' : ''}`}
+        className={`study-dialog${overlay === 'new-task' ? ' wide-briefing' : ['experiment', 'photo', 'review', 'recap'].includes(overlay ?? '') ? ' wide-story-dialog' : ''}`}
         aria-labelledby="study-dialog-title"
-        onCancel={() => setOverlay(null)}
+        onCancel={() => show(null)}
       >
-        <button className="close-study" aria-label="关闭窗口" onClick={() => setOverlay(null)}>
+        <button className="close-study" aria-label="关闭窗口" onClick={() => show(null)}>
           <X size={22} />
         </button>
-        {(overlay === 'task' || overlay === 'new-task') && (
+        {(overlay === 'task' || overlay === 'new-task') && task && (
           <>
             <div className="task-card-mark">
-              <Layers2 size={26} />
+              <Sparkles size={24} />
             </div>
             <small>
-              {overlay === 'new-task' ? '新任务' : '当前任务'} · {review ? '06' : `0${index + 1}`}
+              {overlay === 'new-task' ? '新任务' : '当前任务'} · {index + 1} / 06
             </small>
-            <h2 id="study-dialog-title">{taskTitle}</h2>
-            <p>{recorded ? '这一章已经收录。可以继续下一章，或翻看研究笔记。' : taskGoal}</p>
-            <button className="primary-action" onClick={() => setOverlay(null)}>
-              {overlay === 'new-task' ? '回到牌桌' : '继续研究'}
-              <ArrowRight size={17} />
+            <h2 id="study-dialog-title">{task.title}</h2>
+            <p>{task.objective}</p>
+            <button className="primary-action" onClick={() => show(null)}>
+              回到牌桌 <ArrowRight size={17} />
             </button>
           </>
+        )}
+        {experimentOpen && chapter && Experiment && (
+          <section hidden={overlay !== 'experiment'} className="story-experiment">
+            <h2 id={overlay === 'experiment' ? 'study-dialog-title' : undefined}>
+              {chapter.title}
+            </h2>
+            <p className="experiment-description">
+              {chapter.objective} <span>对应原片 {chapter.time}</span>
+            </p>
+            <Experiment key={index} record={record} original={deck} marked={marked[0]} />
+          </section>
         )}
         {overlay === 'notes' && (
           <>
-            <h2 id="study-dialog-title">研究笔记</h2>
+            <h2 id="study-dialog-title">调查手记</h2>
+            {magicSeen && (
+              <p>
+                我换过的两张牌也回到了照片的位置。
+                <button className="minor" onClick={() => show('photo')}>
+                  查看照片
+                </button>
+              </p>
+            )}
             {evidence.length ? (
               <EvidenceList evidence={evidence} />
             ) : (
-              <p>洗出你的第一副牌后，实验发现会依次记在这里。</p>
+              <p>实验完成后，验证过的发现会留在这里。</p>
             )}
           </>
         )}
-        {overlay === 'deck' && (
+        {overlay === 'photo' && (
           <>
-            <h2 id="study-dialog-title">我的第一副牌</h2>
-            <p>这份顺序在开场保存，用来贯穿整段研究。</p>
-            <DeckStrip deck={deck} />
+            <h2 id="study-dialog-title">起点照片</h2>
+            {magicSeen ? (
+              <PhotoComparison deck={deck} />
+            ) : (
+              <div className="first-photo" aria-label="照片里的 52 张牌">
+                {deck.map((id) => (
+                  <Face key={id} id={id} />
+                ))}
+              </div>
+            )}
           </>
+        )}
+        {overlay === 'review' && (
+          <>
+            <h2 id="study-dialog-title">把魔术讲清楚</h2>
+            <details className="math-note review-notebook">
+              <summary>翻看这场表演的调查手记</summary>
+              <p>换过两张的起点照片，和第八次洗牌后的 52 个位置全部相同。</p>
+              <EvidenceList evidence={evidence} />
+            </details>
+            <Review finish={finish} />
+          </>
+        )}
+        {overlay === 'recap' && (
+          <section className="end-report">
+            <h2 id="study-dialog-title">第八次洗牌 · 调查完成</h2>
+            <p>
+              魔术师反复执行同一个外洗规则，所以可以保证牌回到照片位置。普通交错是否接近均匀、电脑能覆盖多少牌序，分别要用分布和状态空间来检验。
+            </p>
+            <EvidenceList evidence={evidence} />
+            <div className="lab-controls">
+              <button className="primary-action" onClick={copy}>
+                复制研究笔记
+              </button>
+              <button className="minor" onClick={() => window.print()}>
+                打印 / 保存 PDF
+              </button>
+            </div>
+            {copyState && <p role="status">{copyState}</p>}
+          </section>
         )}
         {overlay === 'reset' && (
           <>
-            <h2 id="study-dialog-title">重新洗一副？</h2>
-            <p>当前牌序和五项实验发现将从这份笔记清除。</p>
+            <h2 id="study-dialog-title">重新看这场魔术？</h2>
+            <p>本轮换牌、照片和手记将清空。</p>
             <button className="primary-action" onClick={reset}>
               确认重新开始
             </button>
-            <button className="minor" onClick={() => setOverlay(null)}>
+            <button className="minor" onClick={() => show(null)}>
               保留进度
             </button>
           </>

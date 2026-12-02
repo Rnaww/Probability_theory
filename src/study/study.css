@@ -84,53 +84,6 @@
   margin: auto;
   padding: 0 35px;
 }
-.study-nav {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 9px;
-  padding: 25px 0 20px;
-}
-.study-nav button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 8px 5px;
-  background: #1a2a2e;
-  border: 1px solid #43595a;
-  border-radius: 5px;
-  color: var(--paper);
-  font-size: 14px;
-  letter-spacing: 0.04em;
-}
-.study-nav button span {
-  min-width: 23px;
-  color: #e1c893;
-  font:
-    12px/1.4 'IBM Plex Mono',
-    'Courier New',
-    monospace;
-  display: grid;
-  place-items: center;
-}
-.study-nav button:disabled {
-  opacity: 1;
-  color: #98a6a1;
-  background: #19252a;
-  border-color: #394749;
-}
-.study-nav button:disabled span {
-  color: #8e9a96;
-}
-.study-nav button[aria-current] {
-  background: #d0a977;
-  border-color: #ebc58f;
-  color: #142726;
-  font-weight: 700;
-}
-.study-nav button[aria-current] span {
-  color: #3e352a;
-}
 .study-hero {
   position: relative;
   isolation: isolate;
@@ -355,136 +308,11 @@
   background-color: #766052;
   background-blend-mode: normal, normal, multiply;
 }
-.research-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin: 9px 0 25px;
-  gap: 20px;
-}
-.research-heading h1 {
-  font:
-    700 clamp(30px, 4vw, 58px)/1.17 'Noto Serif CJK SC',
-    'Songti SC',
-    serif;
-  margin: 9px 0 0;
-}
-.research-heading h1:focus {
-  outline: none;
-}
-.original-deck {
-  flex-shrink: 0;
-}
-.research-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(235px, 320px);
-  align-items: start;
-  gap: 20px;
-}
-.experiment-surface {
-  min-width: 0;
-  min-height: 450px;
-  border-radius: 11px;
-  border: 1px solid #58726d;
-  padding: clamp(17px, 3vw, 35px);
-  background:
-    repeating-linear-gradient(132deg, #d4e7ca07 0 1px, transparent 1px 5px),
-    radial-gradient(ellipse at 46% 0%, #305750, #1b3436 80%);
-  box-shadow: 0 11px 28px #070f1451;
-}
-.experiment-surface > * + * {
-  margin-top: 17px;
-}
 .lab-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-.story-column {
-  display: grid;
-  gap: 14px;
-}
-.guide-scene {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid #66706d;
-  border-radius: 10px;
-  background: linear-gradient(136deg, #29373e, #3a4444);
-  box-shadow: 0 8px 22px #0a15194d;
-}
-.guide-portrait {
-  height: clamp(100px, 13vw, 177px);
-  background: radial-gradient(ellipse at 55% 88%, #a9b7a389, #344b4d90 64%, #2c3b418a);
-  position: relative;
-  isolation: isolate;
-}
-.guide-portrait::before {
-  content: '';
-  position: absolute;
-  top: 15px;
-  left: 18%;
-  width: 64%;
-  height: 100%;
-  z-index: -1;
-  border-radius: 74% 74% 0 0;
-  border: 1px solid #d8cba866;
-}
-.guide-portrait img {
-  display: block;
-  width: min(76%, 200px);
-  height: 100%;
-  object-fit: contain;
-  object-position: center bottom;
-  margin: auto;
-}
-.guide-portrait > span {
-  position: absolute;
-  bottom: 9px;
-  left: 13px;
-  color: #263638;
-  background: #e4c698;
-  padding: 3px 11px;
-  border-radius: 2px;
-  font-weight: 700;
-  font-size: 13px;
-}
-.guide-speech {
-  padding: 17px;
-  color: #f4e6cf;
-  font-size: 14px;
-  line-height: 1.75;
-}
-.guide-speech .guide-intro {
-  margin-bottom: 6px;
-  color: #f4ca87;
-  font-size: 13px;
-}
-.film-time {
-  display: block;
-  margin-top: 12px;
-  color: #bbc8be;
-  font-size: 11px;
-}
-.compact-notebook {
-  color: #263537;
-  background: #e8dec8;
-  border: 1px solid #baaa8e;
-  border-top: 4px solid #ae7655;
-  border-radius: 8px 8px 3px 3px;
-  padding: 12px 15px;
-  box-shadow: 0 6px 16px #0a151963;
-}
-.compact-notebook h2 {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 15px;
-  margin: 0 0 7px;
-}
-.compact-notebook > p {
-  font-size: 13px;
-  color: #4c5550;
 }
 .study-evidence {
   list-style: none;
@@ -508,12 +336,6 @@
   font-size: 14px;
   line-height: 1.55;
   margin-top: 3px;
-}
-.compact-notebook .study-evidence span {
-  color: #785034;
-}
-.compact-notebook .study-evidence p {
-  font-size: 13px;
 }
 .placement {
   display: flex;
@@ -757,10 +579,6 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
-.experiment-surface h3 {
-  font-size: 17px;
-  margin: 0 0 3px;
-}
 .batch-section p,
 .seed-board p {
   color: #d5dece;
@@ -865,23 +683,6 @@
   font: 15px monospace;
   color: var(--gold);
 }
-.recorded-result {
-  background: #172a2b99;
-  border: 1px solid #648877;
-  border-radius: 8px;
-  padding: clamp(14px, 3vw, 34px);
-}
-.recorded-result svg {
-  color: var(--mint);
-}
-.recorded-result h2 {
-  font-size: 21px;
-  margin: 8px 0;
-}
-.recorded-result p {
-  font-size: 15px;
-  line-height: 1.7;
-}
 .quiz-progress {
   display: flex;
   gap: 8px;
@@ -965,38 +766,6 @@
   font-size: 15px;
   line-height: 1.65;
   color: #d9ddcc;
-}
-.last-cards {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 63px));
-  gap: 6px;
-  margin-bottom: 15px;
-}
-.study-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  color: #bac7bd;
-  font-size: 12px;
-  min-height: 60px;
-  padding: 12px 0;
-}
-.study-footer div {
-  display: flex;
-  gap: 17px;
-  flex-wrap: wrap;
-}
-.study-footer :is(a, button) {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 0;
-  background: none;
-  color: #dfc49a;
-  text-decoration: none;
-  font-size: 12px;
-  padding: 0;
 }
 .study-storage {
   color: #f3c77f;
@@ -1096,10 +865,6 @@
   .study-container {
     padding-inline: 20px;
   }
-  .research-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(210px, 260px);
-    gap: 12px;
-  }
   .study-deck {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
@@ -1132,21 +897,6 @@
   }
   .study-container {
     padding-inline: 12px;
-  }
-  .study-nav {
-    gap: 4px;
-    padding: 13px 0;
-  }
-  .study-nav button {
-    gap: 3px;
-    font-size: 11px;
-  }
-  .study-nav button span {
-    min-width: 14px;
-    font-size: 10px;
-  }
-  .study-nav button svg {
-    width: 11px;
   }
   .study-hero {
     grid-template-columns: 1fr;
@@ -1182,67 +932,6 @@
   }
   .felt-edge {
     inset: 8px;
-  }
-  .research-heading {
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .research-heading h1 {
-    font-size: 30px;
-  }
-  .original-deck {
-    min-height: 31px;
-    padding: 4px 8px !important;
-    font-size: 12px;
-  }
-  .research-grid {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .experiment-surface {
-    min-height: 290px;
-    order: 2;
-  }
-  .story-column {
-    gap: 0;
-  }
-  .guide-scene {
-    display: grid;
-    grid-template-columns: 72px 1fr;
-  }
-  .guide-portrait {
-    height: auto;
-    min-height: 100px;
-  }
-  .guide-portrait > span {
-    padding: 2px 4px;
-    left: 4px;
-    bottom: 4px;
-    font-size: 11px;
-  }
-  .guide-portrait img {
-    width: 100%;
-    position: absolute;
-    bottom: 0;
-    height: 83%;
-  }
-  .guide-speech {
-    padding: 8px 9px;
-    line-height: 1.45;
-    font-size: 12px;
-  }
-  .guide-speech .guide-intro {
-    font-size: 11px;
-    margin-bottom: 4px;
-  }
-  .film-time {
-    margin-top: 6px;
-    font-size: 10px;
-  }
-  .compact-notebook {
-    display: none;
   }
   .study-deck {
     grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -1286,41 +975,11 @@
     border: 0;
     box-shadow: none;
   }
-  .deck-study
-    :is(.study-header, .study-nav, .story-column, .study-footer, .original-deck, .lab-controls) {
-    display: none;
-  }
-  .research-grid {
-    display: block;
-  }
   .end-report p,
   .study-evidence span,
   .study-kicker {
     color: #333;
   }
-}
-
-.compact-notebook .study-evidence {
-  max-height: 290px;
-  overflow: auto;
-}
-
-.opening-preview {
-  display: inline-flex;
-  gap: 2px;
-}
-.opening-preview i {
-  display: grid;
-  place-items: center;
-  min-width: 22px;
-  min-height: 25px;
-  padding: 1px 2px;
-  border-radius: 3px;
-  background: #e8d9be;
-  color: #253136;
-  font:
-    700 11px Georgia,
-    serif;
 }
 
 .riffle-chart {
@@ -1376,10 +1035,4 @@
 .chart-columns small {
   white-space: nowrap;
   font-size: clamp(10px, 1.2vw, 13px);
-}
-
-.guide-speech mark {
-  color: #ffd393;
-  background: transparent;
-  font-weight: 650;
 }
