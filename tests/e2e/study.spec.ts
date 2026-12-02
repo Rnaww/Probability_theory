@@ -49,9 +49,14 @@ test('perform the personalized trick, explain it through five experiments and pa
   await choose(page, '回到牌桌').click();
   await choose(page, '打开慢动作回放').click();
   await expect(page.getByLabel('两叠牌交错的慢动作')).toContainText('上、下、上、下');
+  await expect(page.getByRole('heading', { name: '什么是完美外洗？' })).toBeVisible();
   await expect(choose(page, '记录周期发现')).toBeDisabled();
   await choose(page, '连续外洗到第八轮').click();
   await expect(page.locator('.lab-result')).toContainText('52 / 52');
+  const proof = page.getByRole('region', { name: '为什么恰好是八次' });
+  await expect(proof.getByRole('row', { name: /^第 4 次/ })).toContainText('第 17 位');
+  await expect(proof.getByRole('row', { name: /^第 8 次/ })).toContainText('52 / 52');
+  await expect(proof.getByRole('row', { name: /^第 10 次/ })).toContainText('第 5 位');
   await choose(page, '记录周期发现').click();
   await expect(choose(page, '已记录这条发现')).toBeDisabled();
 
@@ -69,8 +74,19 @@ test('perform the personalized trick, explain it through five experiments and pa
   await choose(page, '记录排列发现').click();
 
   await nextLab(page, '概率');
+  const plot = page.getByRole('group', { name: '可命中的牌序数与排列总数的对数对比' });
+  await expect(plot).toContainText('可命中的指定牌序数');
+  await expect(plot.locator('.scale-origin')).toBeVisible();
+  await expect(page.locator('.lab-result')).toContainText('1.24 × 10^-68');
+  await choose(page, '撞上任一旧牌序').click();
   await choose(page, '拉到 138 亿年').click();
+  await expect(plot).toContainText('可命中的旧牌序数');
+  await expect(plot.locator('.scale-origin')).toHaveCount(0);
   await expect(page.locator('.lab-result')).toContainText('4.32 × 10^-41');
+  await choose(page, '命中指定牌序').click();
+  await expect(plot.locator('.scale-origin')).toBeVisible();
+  await expect(page.locator('.lab-result')).toContainText('1.24 × 10^-68');
+  await choose(page, '撞上任一旧牌序').click();
   await choose(page, '记录概率发现').click();
   await nextLab(page, '状态');
   await choose(page, '翻转权重 8 的位').click();
@@ -86,20 +102,20 @@ test('perform the personalized trick, explain it through five experiments and pa
   await choose(page, '回到魔术，开始推理').click();
   await choose(page, '回到牌桌').click();
   await choose(page, '开始推理').click();
-  await page
-    .locator('.review-options')
-    .getByRole('button', { name: /偷偷把牌按花色/ })
-    .click();
-  await choose(page, '从第一题重试').click();
-  await expect(page.locator('.quiz-progress')).toHaveAttribute('aria-label', '第 1 题，共 5 题');
-  const answers = [
-    /完美外洗八次/,
-    /随机切点和落牌组合/,
-    /1 \/ 52!$/,
-    /超过 1 时取 1/,
-    /仍要看映射/,
-  ];
+  const answers = [/完美外洗八次为 1，/, /3 \/ 8/, /1 \/ 52!$/, /超过 1 时取 1/, /仍要看映射/];
   for (const [i, answer] of answers.entries()) {
+    if (i === 1) {
+      await page
+        .locator('.review-options')
+        .getByRole('button', { name: /因为有两叠牌/ })
+        .click();
+      await choose(page, '重答这一题').click();
+      await expect(page.locator('.quiz-progress')).toHaveAttribute(
+        'aria-label',
+        '第 2 题，共 5 题',
+      );
+      await expect(page.locator('.quiz-progress .answered')).toHaveCount(1);
+    }
     await page.locator('.review-options').getByRole('button', { name: answer }).click();
     await choose(page, i === 4 ? '完成研究' : '下一题').click();
   }

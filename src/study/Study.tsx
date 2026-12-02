@@ -111,8 +111,12 @@ function Review({ finish }: { finish: () => void }) {
   const question = quiz[index];
   const failed = selected !== undefined && selected !== question.answer;
   function next() {
-    if (!failed && index === quiz.length - 1) return finish();
-    const target = failed ? 0 : index + 1;
+    if (failed) {
+      select(undefined);
+      return;
+    }
+    if (index === quiz.length - 1) return finish();
+    const target = index + 1;
     setChoices(shuffleChoices(target));
     setIndex(target);
     select(undefined);
@@ -147,7 +151,7 @@ function Review({ finish }: { finish: () => void }) {
         <div className={`quiz-feedback ${failed ? 'wrong' : 'right'}`} role="status">
           <p>{failed ? question.hint : '这条结论与实验相符。'}</p>
           <button className="primary-action" onClick={next}>
-            {failed ? '从第一题重试' : index === quiz.length - 1 ? '完成研究' : '下一题'}
+            {failed ? '重答这一题' : index === quiz.length - 1 ? '完成研究' : '下一题'}
             <ArrowRight size={16} />
           </button>
         </div>
@@ -247,7 +251,7 @@ export default function Study() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(
-        ['第八次洗牌 · 研究笔记', '照片牌序 ' + deck.map(cardLabel).join(' '), ...evidence].join(
+        ['洗牌的秘密 · 研究笔记', '照片牌序 ' + deck.map(cardLabel).join(' '), ...evidence].join(
           '\n\n',
         ),
       );
@@ -260,7 +264,7 @@ export default function Study() {
   const task = review
     ? {
         title: '把魔术讲清楚',
-        objective: '用五道单选还原经过。五题全部选对即完成，答错从第一题重试。',
+        objective: '用五道单选还原经过。五题全部选对即完成，答错可重答当前题。',
       }
     : chapter;
   const guideLine = review
@@ -278,7 +282,7 @@ export default function Study() {
           <span>
             <Layers2 size={20} strokeWidth={1.55} />
           </span>
-          第八次洗牌
+          洗牌的秘密
         </div>
         <div className="study-tools">
           {research && !finished && (
@@ -306,9 +310,9 @@ export default function Study() {
                 <span /> 小剧场 · 纸牌魔术
               </p>
               <h1>
-                第八次
+                洗牌的
                 <br />
-                <em>洗牌</em>
+                <em>秘密</em>
               </h1>
               <p className="study-lead">
                 灯亮了。魔术师把 52 张牌摊开，
@@ -553,7 +557,7 @@ export default function Study() {
         )}
         {overlay === 'recap' && (
           <section className="end-report">
-            <h2 id="study-dialog-title">第八次洗牌 · 调查完成</h2>
+            <h2 id="study-dialog-title">洗牌的秘密 · 调查完成</h2>
             <p>
               魔术师反复执行同一个外洗规则，所以可以保证牌回到照片位置。普通交错是否接近均匀、电脑能覆盖多少牌序，分别要用分布和状态空间来检验。
             </p>

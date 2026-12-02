@@ -113,7 +113,11 @@ export function ScaleBar({
         <strong>{amount}</strong>
       </div>
       <div className="scale-track">
-        <span style={{ width: `${(value / max) * 100}%` }} />
+        {value === 0 ? (
+          <span className="scale-origin" />
+        ) : (
+          <span style={{ width: `${(value / max) * 100}%` }} />
+        )}
       </div>
     </div>
   );
@@ -124,7 +128,10 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
   const years = slider === 100 ? age : Math.round(age ** (slider / 100));
   const [mode, setMode] = useState<'specific' | 'history'>('specific');
   const attempts = BigInt(years) * people * secondsInYear;
-  const chance = Number(mode === 'specific' ? 1n : attempts) / Number(PERMUTATIONS);
+  const history = mode === 'history';
+  const possibleMatches = history ? attempts : 1n;
+  const logMatches = Math.log10(Number(possibleMatches));
+  const chance = Number(possibleMatches) / Number(PERMUTATIONS);
   return (
     <>
       <div className="lab-controls">
@@ -143,36 +150,38 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
           撞上任一旧牌序
         </button>
       </div>
-      <label className="year-slider">
-        让 80 亿人每人每秒洗一副，连续洗 <strong>{years.toLocaleString('zh-CN')} 年</strong>
-        <input
-          type="range"
-          aria-label="假想连续洗牌年数"
-          min={0}
-          max={100}
-          value={slider}
-          onChange={(e) => setSlider(Number(e.target.value))}
-        />
-      </label>
-      <div className="lab-controls">
-        <button className="minor" onClick={() => setSlider(0)}>
-          从 1 年算起
-        </button>
-        <button
-          className="minor"
-          onClick={() => {
-            setSlider(100);
-            setMode('history');
-          }}
-        >
-          拉到 138 亿年
-        </button>
-      </div>
-      <div className="scale-comparison" aria-label="尝试次数和排列总数的对数对比">
+      {history && (
+        <>
+          <label className="year-slider">
+            让 80 亿人每人每秒洗一副，连续洗 <strong>{years.toLocaleString('zh-CN')} 年</strong>
+            <input
+              type="range"
+              aria-label="假想连续洗牌年数"
+              min={0}
+              max={100}
+              value={slider}
+              onChange={(e) => setSlider(Number(e.target.value))}
+            />
+          </label>
+          <div className="lab-controls">
+            <button className="minor" onClick={() => setSlider(0)}>
+              从 1 年算起
+            </button>
+            <button className="minor" onClick={() => setSlider(100)}>
+              拉到 138 亿年
+            </button>
+          </div>
+        </>
+      )}
+      <div
+        className="scale-comparison"
+        role="group"
+        aria-label="可命中的牌序数与排列总数的对数对比"
+      >
         <ScaleBar
-          label="假想洗牌总次数 M"
-          value={Math.log10(Number(attempts))}
-          amount={scientific(attempts)}
+          label={history ? '可命中的旧牌序数（最多 M 种）' : '可命中的指定牌序数'}
+          value={logMatches}
+          amount={history ? `约 ${scientific(attempts)} 种` : '1 种'}
           max={70}
         />
         <ScaleBar
@@ -194,15 +203,15 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
         </div>
       </div>
       <div className="lab-result" aria-live="polite">
-        <span>{mode === 'specific' ? '命中一份指定记录的概率' : '命中任一旧记录的概率上限'}</span>
+        <span>{history ? '命中任一旧记录的概率上限' : '命中一份指定记录的概率'}</span>
         <strong>
-          {mode === 'specific' ? '1 / 52!' : 'M / 52!'} ≈{' '}
-          {chance.toExponential(2).replace('e', ' × 10^')}
+          {history ? 'M / 52!' : '1 / 52!'} ≈ {chance.toExponential(2).replace('e', ' × 10^')}
         </strong>
       </div>
       <p className="deck-caption">
-        当前尝试次数与排列总数相差约 {(logPermutations - Math.log10(Number(attempts))).toFixed(1)}{' '}
-        个数量级。
+        {history
+          ? '每次尝试至多增加一种旧牌序。重复的旧牌序只算一种，所以上条标出的是上限。'
+          : '指定的照片只对应一种排列。这一种就标在对数尺的起点。'}
       </p>
       <details className="math-note">
         <summary>这个估计依赖什么？</summary>
@@ -214,7 +223,7 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
       </details>
       <button
         className="primary-action"
-        disabled={years !== age || mode !== 'history'}
+        disabled={years !== age || !history}
         onClick={() =>
           record(
             `138 亿年内，假想尝试共约 ${scientific(attempts)} 次。均匀洗出的一副新牌命中任一旧牌序的上限约 ${chance.toExponential(2)}。`,
