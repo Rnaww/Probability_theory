@@ -6,7 +6,7 @@ import { outShuffleTimeline } from '../algorithms/perfectOutShuffle';
 import { cryptoRandom } from '../algorithms/randomGenerator';
 import { cardLabel } from '../components/cardData';
 import type { BatchResult } from '../analysis/shuffleStatistics';
-import { DeckStrip, Face } from './cards';
+import { DeckStrip, Face, sequenceColor } from './cards';
 
 type ProgressMessage =
   | { type: 'progress'; value: number }
@@ -15,6 +15,61 @@ type ProgressMessage =
 
 const express = [1, 3, 5, 6, 7, 8, 12];
 const percentage = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+const exampleOrder = [0, 4, 1, 5, 6, 2, 3, 7];
+const exampleGroups = analyzeDeck(exampleOrder).groups;
+
+function ExampleCards({ ids }: { ids: number[] }) {
+  return (
+    <ol className="example-cards">
+      {ids.map((id) => (
+        <li key={id} style={{ borderColor: sequenceColor(exampleGroups[id]) }}>
+          {id + 1}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function RainbowExample() {
+  const [interleaved, setInterleaved] = useState(false);
+  return (
+    <section className="shuffle-rule rainbow-example" aria-labelledby="rainbow-example-title">
+      <h3 id="rainbow-example-title">先给八张牌编个号</h3>
+      <p>把原本排好的一副小牌切成两叠。每次可以从任意一叠的顶部取牌，取走的牌按顺序排在一起。</p>
+      <div className="example-packets">
+        <div>
+          <span>上叠</span>
+          <ExampleCards ids={[0, 1, 2, 3]} />
+        </div>
+        <div>
+          <span>下叠</span>
+          <ExampleCards ids={[4, 5, 6, 7]} />
+        </div>
+      </div>
+      <button
+        className="minor"
+        onClick={() => setInterleaved(!interleaved)}
+        aria-expanded={interleaved}
+      >
+        {interleaved ? '收起交错示例' : '看两叠牌交错'}
+      </button>
+      {interleaved && (
+        <div className="example-interleave">
+          <ExampleCards ids={exampleOrder} />
+          <p>
+            在新牌序里从左往右找，1 → 2 → 3 → 4 仍按原来的先后出现，5 → 6 → 7 → 8
+            也是。中间可以夹着另一叠的牌。沿原编号数到 5 时，5 落在了 4 的左边，所以从 5
+            另起一条链。
+          </p>
+          <p>
+            <strong>这就是两条顺序链。</strong>给每条链涂一种颜色，在整副牌里就能把它们认出来。
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function RiffleChart({ result }: { result: BatchResult }) {
   const [selected, setSelected] = useState<number | 'uniform'>(7);
@@ -107,20 +162,7 @@ export function RiffleExperiment({ record }: { record: (evidence: string) => voi
   }
   return (
     <>
-      <div className="metrics-inline" aria-live="polite">
-        <div>
-          <small>交错次数</small>
-          <strong>{round}</strong>
-        </div>
-        <div>
-          <small>顺序链</small>
-          <strong>{risingSequences}</strong>
-        </div>
-        <div>
-          <small>原相邻牌保留</small>
-          <strong>{percentage(adjacencyRetention)}</strong>
-        </div>
-      </div>
+      <RainbowExample />
       <div className="shuffle-rule">
         <h3>普通交错洗牌的 GSR 模型</h3>
         <p>
@@ -135,10 +177,24 @@ export function RiffleExperiment({ record }: { record: (evidence: string) => voi
           </p>
         )}
       </div>
+      <div className="metrics-inline" aria-live="polite">
+        <div>
+          <small>交错次数</small>
+          <strong>{round}</strong>
+        </div>
+        <div>
+          <small>顺序链</small>
+          <strong>{risingSequences}</strong>
+        </div>
+        <div>
+          <small>原相邻牌保留</small>
+          <strong>{percentage(adjacencyRetention)}</strong>
+        </div>
+      </div>
       <DeckStrip deck={deck} selected={card} onSelect={setCard} groups={groups} />
       <p className="deck-caption">
         {cardLabel(card)} 所在的链有 {groups.filter((id) => id === chain).length}{' '}
-        张。相同颜色的原始连续编号仍按先后出现，中间可以穿插别的牌。
+        张。牌角的小数字是原始编号。同色牌保持这些编号的先后顺序。
       </p>
       <div className="lab-controls">
         <button

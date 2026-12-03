@@ -1,6 +1,8 @@
 import { type CSSProperties } from 'react';
 import { cardLabel, ranks, suits } from '../components/cardData';
 
+export const sequenceColor = (group: number) => `hsl(${(170 + group * 137.508) % 360} 62% 58%)`;
+
 const isRed = (id: number) => Math.floor(id / 13) % 2 === 1;
 
 export function Face({
@@ -72,7 +74,7 @@ export function DeckStrip({
         const style =
           group === undefined
             ? undefined
-            : ({ '--sequence': `hsl(${(170 + group * 137.508) % 360} 62% 58%)` } as CSSProperties);
+            : ({ '--sequence': sequenceColor(group) } as CSSProperties);
         const content = (
           <>
             <Face id={id} number />

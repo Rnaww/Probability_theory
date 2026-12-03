@@ -60,10 +60,11 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
   const attempts = BigInt(years) * people * secondsInYear;
   const history = mode === 'history';
   const oneTry = 1 / Number(PERMUTATIONS);
-  // Evaluate the complement stably even though 1 / 52! is too small to subtract directly from 1.
-  const chance = history
-    ? Number(attempts) * oneTry
-    : -Math.expm1(Number(attempts) * Math.log1p(-oneTry));
+  const limit = Number(attempts) * oneTry;
+  // Compute the complement without rounding 1 - oneTry to 1. In this experiment
+  // M * oneTry stays tiny, so the first overlap term estimates the gap.
+  const repeatedChance = -Math.expm1(Number(attempts) * Math.log1p(-oneTry));
+  const gap = (limit * (Number(attempts - 1n) * oneTry)) / 2;
   return (
     <>
       <div className="lab-controls">
@@ -141,12 +142,34 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
         </div>
       </div>
       <div className="lab-result" aria-live="polite">
-        <span>
-          {history ? '再洗一次，命中任一旧牌序的概率上限' : '独立洗 M 次，至少一次洗回照片的概率'}
-        </span>
+        <span>{history ? '再洗一次，比对历史' : '独立洗 M 次，至少一次洗回照片'}</span>
         <strong>
-          {history ? 'M / 52!' : '1 − (1 − 1 / 52!)ᴹ'} ≈ {displayChance(chance)}
+          {history
+            ? `实际概率为 K / 52!，上限约为 ${displayChance(limit)}`
+            : `1 − (1 − 1 / 52!)ᴹ ≈ ${displayChance(repeatedChance)}`}
         </strong>
+        {history && <p>K 是去重后的旧牌序数。M 是总尝试次数。</p>}
+      </div>
+      <div className="shuffle-rule probability-compare">
+        <h3>为什么显示的数字一样？</h3>
+        <p>
+          同样用 M 次尝试来比较，
+          <strong>反复洗中照片的概率，比 M / 52! 小约 {displayChance(gap)}</strong>
+          。这个差距太小，显示到三位有效数字时看不出来。比对历史时，实际概率还取决于去重后有多少种旧牌序。
+        </p>
+        <details>
+          <summary>拿三张牌试算一次</summary>
+          <p>
+            三张牌共有 6 种排法。独立洗 3 次，至少一次命中同一个目标的概率是 1 − (5/6)³，约为{' '}
+            <strong>42.13%</strong>。要是手里恰好有 3
+            种不同的旧牌序，现在只洗一次，命中其中任意一种的概率是 3/6，也就是 <strong>50%</strong>
+            。
+          </p>
+          <p>
+            把多次尝试的单次命中概率直接相加，会把同时命中两次的情况多算一遍。在 52
+            张牌的实验里，这部分重叠极小。
+          </p>
+        </details>
       </div>
       <FullNumbers
         values={[
@@ -174,7 +197,7 @@ export function OddsExperiment({ record }: { record: (evidence: string) => void 
         disabled={years !== age || !history}
         onClick={() =>
           record(
-            `138 亿年内，假想共洗 ${exactInteger(attempts)} 次。再均匀洗出一副新牌，撞上任一旧记录的概率上限约为 ${displayChance(chance)}。`,
+            `138 亿年内，假想共洗 ${exactInteger(attempts)} 次。再均匀洗出一副新牌，撞上任一旧记录的概率上限约为 ${displayChance(limit)}。`,
           )
         }
       >

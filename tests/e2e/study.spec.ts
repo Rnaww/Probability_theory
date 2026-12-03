@@ -81,6 +81,20 @@ test('perform the personalized trick, explain it through four experiments and pa
   await choose(page, '关闭窗口').click();
 
   await nextLab(page, '混合');
+  const example = page.getByRole('region', { name: '先给八张牌编个号' });
+  await expect(example).toContainText('先给八张牌编个号');
+  await choose(page, '看两叠牌交错').click();
+  await expect(example).toContainText('这就是两条顺序链');
+  await expect(example.locator('.example-interleave li')).toHaveText([
+    '1',
+    '5',
+    '2',
+    '6',
+    '7',
+    '3',
+    '4',
+    '8',
+  ]);
   await expect(page.getByRole('dialog')).toContainText('Gilbert–Shannon–Reeds');
   await expect(page.getByRole('dialog')).toContainText('18 / (18 + 12) = 60%');
   await choose(page, '交错洗一次').click();
@@ -96,15 +110,20 @@ test('perform the personalized trick, explain it through four experiments and pa
   await expect(page.locator('.lab-result')).toContainText('3.13 × 10^-51');
   await choose(page, '拉到 138 亿年').click();
   await expect(page.locator('.lab-result')).toContainText('4.32 × 10^-41');
+  await expect(page.locator('.probability-compare')).toContainText('9.33 × 10^-82');
+  await page.getByText('拿三张牌试算一次', { exact: true }).click();
+  await expect(page.locator('.probability-compare')).toContainText('42.13%');
+  await expect(page.locator('.probability-compare')).toContainText('50%');
   await page.getByText('展开完整数字', { exact: true }).click();
   await expect(page.locator('.full-numbers')).toContainText(
     '3,483,959,040,000,000,000,000,000,000',
   );
   await choose(page, '现在洗一次，比对历史').click();
   await expect(plot).toContainText('不同旧牌序数的上限 M');
-  await expect(page.locator('.lab-result')).toContainText('概率上限');
+  await expect(page.locator('.lab-result')).toContainText('实际概率为 K / 52!，上限约为');
   await choose(page, '记录概率发现').click();
   await nextLab(page, '状态');
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('电脑的空间够吗？');
   await expect(page.getByRole('status')).toContainText('两种排法分不到');
   await choose(page, '3 bit 编号').click();
   await expect(page.getByRole('status')).toContainText('还空出两个');
@@ -143,6 +162,10 @@ test('perform the personalized trick, explain it through four experiments and pa
   expect(saved.evidence).toHaveLength(4);
   await page.reload();
   await expect(page.getByRole('heading', { name: '恭喜通关！' })).toBeVisible();
+  await choose(page, '再来一次').click();
+  await expect(choose(page, '坐到牌桌旁')).toBeVisible();
+  await page.reload();
+  await expect(choose(page, '坐到牌桌旁')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

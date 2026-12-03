@@ -272,6 +272,7 @@ export default function Study() {
   }
   function reset() {
     setNotebook(blank);
+    window.scrollTo(0, 0);
     setExperimentOpen(false);
     setCopyState('');
     show(null);
@@ -378,8 +379,8 @@ export default function Study() {
             <button className="primary-action" onClick={() => show('recap')}>
               翻看研究结论 <ArrowRight size={17} />
             </button>
-            <button className="minor" onClick={() => chapterTo(0)}>
-              回看实验
+            <button className="minor" onClick={reset}>
+              再来一次
             </button>
           </div>
         </section>

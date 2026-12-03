@@ -808,3 +808,52 @@
     display: none;
   }
 }
+
+.example-packets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 21px;
+  margin: 10px 0;
+}
+.example-packets > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.example-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.example-cards li {
+  display: grid;
+  width: 28px;
+  height: 35px;
+  place-items: center;
+  border: 0;
+  border-top: 4px solid;
+  border-radius: 4px;
+  background: #f2e5ca;
+  color: #293536;
+  font-weight: 700;
+}
+.example-interleave {
+  display: grid;
+  gap: 6px;
+  margin-top: 11px;
+}
+.probability-compare details {
+  margin-top: 9px;
+}
+.probability-compare summary {
+  cursor: pointer;
+  color: #f2d39e;
+}
+.story-experiment .lab-result p {
+  color: var(--dim);
+  font-size: 13px;
+}
