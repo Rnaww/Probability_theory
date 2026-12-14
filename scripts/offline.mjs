@@ -32,7 +32,6 @@ const offline = {
 const { output } = await build({
   configFile: false,
   plugins: [offline, react()],
-  define: { __INTRO_VIDEO__: 'false' },
   build: {
     write: false,
     cssCodeSplit: false,

@@ -1,5 +1,5 @@
 {
-  "name": "randomness-investigation-bureau",
+  "name": "playing-cards-lab",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,6 @@
     "format": "prettier --write ."
   },
   "dependencies": {
-    "echarts": "^6.0.0",
     "framer-motion": "^12.23.0",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",

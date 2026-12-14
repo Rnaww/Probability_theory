@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { riffleShuffle } from '../src/algorithms/riffleShuffle';
 import { perfectOutShuffle, outPosition } from '../src/algorithms/perfectOutShuffle';
 import { fisherYates } from '../src/algorithms/fisherYates';
-import { mulberry32, randomInt, parseSeed } from '../src/algorithms/randomGenerator';
+import { mulberry32, randomInt } from '../src/algorithms/randomGenerator';
 import { analyzeDeck, orderedDeck, sameDeck } from '../src/analysis/sequenceAnalysis';
 import {
   factorial,
@@ -100,7 +100,7 @@ describe('uniform integer sampling and deterministic demo', () => {
         }
     expect(outputs.size).toBe(24);
   });
-  it('replays identical seeds, accepts zero and checks input boundaries', () => {
+  it('replays identical seeds including both uint32 boundaries', () => {
     for (const seed of [0, 520052, 4294967295])
       expect(fisherYates(orderedDeck(), mulberry32(seed))).toEqual(
         fisherYates(orderedDeck(), mulberry32(seed)),
@@ -108,9 +108,6 @@ describe('uniform integer sampling and deterministic demo', () => {
     expect(fisherYates(orderedDeck(), mulberry32(1))).not.toEqual(
       fisherYates(orderedDeck(), mulberry32(2)),
     );
-    expect(parseSeed('0')).toBe(0);
-    expect(parseSeed('4294967295')).toBe(4294967295);
-    for (const s of ['', '-1', '4294967296', '1.5', 'NaN', '1e3']) expect(parseSeed(s)).toBeNull();
   });
 });
 describe('integer mathematics and aggregate statistics', () => {

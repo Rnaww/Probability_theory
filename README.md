@@ -13,7 +13,7 @@
 | 估计碰巧复原的概率 | 用 3 张或 5 张牌模拟，比较命中指定照片与任意一对重复，再估算 52 张牌的五成概率门槛               |
 | 检查电脑洗牌       | 用三张牌练习分配编号，再比较 32、225、226 bit 的牌序编码容量                               |
 
-魔术的置换依据可见 [Diaconis 与 Graham 的论文](https://fanchung.ucsd.edu/ron/papers/pre_elmsley.pdf#page=1)。所有表演轮次由程序计算。照片、发现和通关保存在浏览器的 `deck-study-v2`。《未拆封的预言》可从 `#/sealed-case` 打开。
+魔术的置换依据可见 [Diaconis 与 Graham 的论文](https://fanchung.ucsd.edu/ron/papers/pre_elmsley.pdf#page=1)。所有表演轮次由程序计算。照片、发现和通关保存在浏览器的 `deck-study-v2`。
 
 ## 通关后的自由实验台
 

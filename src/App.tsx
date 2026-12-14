@@ -1,7 +1,6 @@
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 const Study = lazy(() => import('./study/Study'));
-const SealedCase = lazy(() => import('./mystery/SealedCase'));
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -31,7 +30,6 @@ export default function App() {
         <Suspense fallback={<main role="status">正在打开牌桌…</main>}>
           <Routes>
             <Route path="/" element={<Study />} />
-            <Route path="/sealed-case" element={<SealedCase />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

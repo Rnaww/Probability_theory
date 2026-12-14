@@ -19,7 +19,7 @@
 
 | 文件或目录 | 职责 |
 | --- | --- |
-| `src/main.tsx`、`src/App.tsx` | 挂载应用、处理路由与页面异常。主入口为 `#/`，独立旧故事保留在 `#/sealed-case`。已撤下的实验档案地址回到主游戏 |
+| `src/main.tsx`、`src/App.tsx` | 挂载应用、处理路由与页面异常。主入口为 `#/`，其他路径自动返回主游戏 |
 | `src/study/Study.tsx` | 管理场景、当前章节、实验弹窗、手记、答题与通关状态 |
 | `src/study/MagicShow.tsx`、`chapters.ts` | 换牌、表演、照片对照、角色对白、题库与解析 |
 | `src/study/Shuffles.tsx` | 外洗回放、位置证明、彩虹链和普通洗牌批量对照 |

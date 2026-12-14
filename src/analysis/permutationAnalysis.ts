@@ -6,7 +6,6 @@ export function factorial(n: number): bigint {
 }
 export const PERMUTATIONS = factorial(52);
 export const REQUIRED_BITS = (PERMUTATIONS - 1n).toString(2).length;
-export const BIT_OPTIONS = [8, 16, 32, 64, 128, 226, 256];
 export function capacity(bits: number) {
   const states = 1n << BigInt(bits);
   return {
@@ -17,8 +16,4 @@ export function capacity(bits: number) {
     logPermutations: Math.log10(Number(PERMUTATIONS)),
     ratio: Number(states) / Number(PERMUTATIONS),
   };
-}
-export function scientific(value: bigint): string {
-  const digits = value.toString();
-  return `${digits[0]}.${digits.slice(1, 6)} × 10^${digits.length - 1}`;
 }
