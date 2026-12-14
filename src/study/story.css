@@ -141,7 +141,7 @@
   box-shadow: 0 5px 12px #0e151876;
   animation: card-arrive 0.22s ease-out;
 }
-.show-hand button:hover .paper-card,
+.show-hand button:enabled:hover .paper-card,
 .show-hand button[aria-pressed='true'] .paper-card,
 .show-hand .marked-card .paper-card {
   outline: 2px solid #f5cc7d;
@@ -846,14 +846,15 @@
   gap: 6px;
   margin-top: 11px;
 }
-.probability-compare details {
-  margin-top: 9px;
-}
-.probability-compare summary {
-  cursor: pointer;
-  color: #f2d39e;
-}
 .story-experiment .lab-result p {
   color: var(--dim);
   font-size: 13px;
+}
+
+.show-hand button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.show-markers {
+  flex-wrap: wrap;
 }

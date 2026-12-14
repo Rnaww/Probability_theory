@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -18,7 +17,8 @@ import { orderedDeck } from '../analysis/sequenceAnalysis';
 import { cardLabel } from '../components/cardData';
 import { chapters, quiz } from './chapters';
 import { CardFan, Face } from './cards';
-import { OddsExperiment, exactInteger, maxAttempts } from './Numbers';
+import { OddsExperiment } from './OddsExperiment';
+import { exactInteger, maxAttempts } from './Numbers';
 import { CycleExperiment, PeriodProof, RiffleExperiment } from './Shuffles';
 import { CapacityExperiment, capacityEvidence } from './Capacity';
 import {
@@ -32,6 +32,7 @@ import {
 } from './MagicShow';
 import './study.css';
 import './story.css';
+import { FreeTable } from './FreeTable';
 
 const experiments = [CycleExperiment, RiffleExperiment, OddsExperiment, CapacityExperiment];
 const studyKey = 'deck-study-v2';
@@ -67,6 +68,7 @@ type Overlay =
   | 'experiment'
   | 'review'
   | 'recap'
+  | 'birthday'
   | 'reset'
   | null;
 
@@ -209,6 +211,7 @@ function EvidenceList({ evidence }: { evidence: string[] }) {
 
 export default function Study() {
   const [notebook, setNotebook] = useState(load);
+  const [exploring, explore] = useState(false);
   const [overlay, show] = useState<Overlay>(null);
   const [experimentOpen, setExperimentOpen] = useState(false);
   const [storageAvailable, setStorageAvailable] = useState(true);
@@ -262,15 +265,17 @@ export default function Study() {
     show('experiment');
   }
   function record(note: string) {
-    setNotebook((previous) =>
-      previous.index === previous.evidence.length
-        ? { ...previous, evidence: [...previous.evidence, note] }
-        : previous,
-    );
+    setNotebook((previous) => {
+      const evidence = [...previous.evidence];
+      evidence[overlay === 'birthday' ? 2 : previous.index] = note;
+      return { ...previous, evidence };
+    });
+    setCopyState('');
     setExperimentOpen(false);
-    show(null);
+    show(overlay === 'birthday' ? 'recap' : null);
   }
   function reset() {
+    explore(false);
     setNotebook(blank);
     window.scrollTo(0, 0);
     setExperimentOpen(false);
@@ -300,7 +305,7 @@ export default function Study() {
         objective: '用四道单选还原经过。四题全部选对即完成，答错可重答当前题。',
       }
     : chapter;
-  const playerIsThinking = index === 0 && Boolean(recorded) && !discussedPeriod;
+  const playerIsThinking = Boolean(recorded) && (index === 2 || (index === 0 && !discussedPeriod));
   const guideLine = review
     ? '把照片放在桌上。先说清这场魔术是怎么做到的，再想想普通洗牌和电脑洗牌有什么不同。'
     : index === 0 && recorded && discussedPeriod
@@ -363,6 +368,8 @@ export default function Study() {
             <div className="felt-edge" />
           </div>
         </div>
+      ) : finished && exploring ? (
+        <FreeTable photo={deck} marker={marked[0]} leave={() => explore(false)} />
       ) : finished ? (
         <section className="victory" aria-labelledby="victory-title">
           <div className="victory-cards" aria-hidden="true">
@@ -376,7 +383,10 @@ export default function Study() {
           <h1 id="victory-title">恭喜通关！</h1>
           <p>四道推理题全部答对。现在你能解释这场纸牌魔术了。</p>
           <div className="lab-controls">
-            <button className="primary-action" onClick={() => show('recap')}>
+            <button className="primary-action" onClick={() => explore(true)}>
+              自由实验台 <ArrowRight size={17} />
+            </button>
+            <button className="minor" onClick={() => show('recap')}>
               翻看研究结论 <ArrowRight size={17} />
             </button>
             <button className="minor" onClick={reset}>
@@ -419,10 +429,10 @@ export default function Study() {
                 />
                 <div className="show-spread research-hand" aria-label="照片里的牌">
                   <div className="show-round">
-                    <Camera size={15} /> 你刚才拍下的照片
+                    <Camera size={15} /> 起点照片 · 第 2～8 位
                   </div>
                   <div className="show-hand">
-                    {deck.slice(0, 7).map((id) => (
+                    {deck.slice(1, 8).map((id) => (
                       <div key={id} className={marked.includes(id) ? 'marked-card' : undefined}>
                         <Face id={id} />
                       </div>
@@ -456,10 +466,12 @@ export default function Study() {
                           <Reply action={() => show('period')}>查看第 4、8、10 次的对照</Reply>
                         )}
                         {(index !== 0 || discussedPeriod) && (
-                          <NextReply action={() => chapterTo(index + 1, true)}>
-                            {index + 1 === chapters.length
-                              ? '回到魔术，开始推理'
-                              : `继续追问 · ${chapters[index + 1].nav}`}
+                          <NextReply action={() => chapterTo(index + 1, index !== 2)}>
+                            {index === 2
+                              ? '那电脑洗牌就是完全随机的吗？'
+                              : index + 1 === chapters.length
+                                ? '回到魔术，开始推理'
+                                : `继续追问 · ${chapters[index + 1].nav}`}
                           </NextReply>
                         )}
                       </>
@@ -529,9 +541,6 @@ export default function Study() {
       <footer className="magic-footer">
         <span>纸牌实验与调查手记</span>
         <div>
-          <Link to="/archive">
-            延伸实验 <ArrowUpRight size={14} />
-          </Link>
           {!cover && (
             <button onClick={() => show('reset')}>
               <RotateCcw size={14} /> 重新开始
@@ -541,7 +550,7 @@ export default function Study() {
       </footer>
       <dialog
         ref={dialog}
-        className={`study-dialog${overlay === 'new-task' ? ' wide-briefing' : overlay === 'photo' ? ' photo-dialog' : ['experiment', 'period', 'review', 'recap'].includes(overlay ?? '') ? ' wide-story-dialog' : ''}`}
+        className={`study-dialog${overlay === 'new-task' ? ' wide-briefing' : overlay === 'photo' ? ' photo-dialog' : ['experiment', 'period', 'review', 'recap', 'birthday'].includes(overlay ?? '') ? ' wide-story-dialog' : ''}`}
         aria-labelledby="study-dialog-title"
         onCancel={() => show(null)}
       >
@@ -622,6 +631,12 @@ export default function Study() {
             <Review finish={finish} />
           </>
         )}
+        {overlay === 'birthday' && (
+          <section className="story-experiment">
+            <h2 id="study-dialog-title">{chapters[2].title}</h2>
+            <OddsExperiment original={deck} record={record} />
+          </section>
+        )}
         {overlay === 'recap' && (
           <section className="end-report">
             <h2 id="study-dialog-title">通关手记</h2>
@@ -630,6 +645,9 @@ export default function Study() {
             </p>
             <EvidenceList evidence={evidence} />
             <div className="lab-controls">
+              <button className="minor" onClick={() => show('birthday')}>
+                重做生日悖论实验
+              </button>
               <button className="primary-action" onClick={copy}>
                 复制研究笔记
               </button>

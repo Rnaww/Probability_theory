@@ -1,3 +1,4 @@
+import { cardLabel } from '../../src/components/cardData';
 import { expect, test, type Page } from '@playwright/test';
 
 function choose(page: Page, name: string) {
@@ -8,8 +9,12 @@ async function openShow(page: Page) {
   await page.goto('./');
   await expect(page).toHaveTitle(/玩转扑克牌/);
   await choose(page, '坐到牌桌旁').click();
+  const cards = page.locator('.show-hand button');
+  const before = await cards.allTextContents();
   await page.getByRole('button', { name: /^交换第 2 位/ }).click();
   await page.getByRole('button', { name: /^交换第 4 位/ }).click();
+  [before[0], before[2]] = [before[2], before[0]];
+  expect(await cards.allTextContents()).toEqual(before);
 }
 
 async function nextLab(page: Page, next: string) {
@@ -103,26 +108,37 @@ test('perform the personalized trick, explain it through four experiments and pa
   await expect(page.locator('.results-table')).toContainText('均匀基准');
   await choose(page, '记录混合发现').click();
   await nextLab(page, '概率');
-  await expect(page.getByRole('dialog')).toContainText('乘起来就是 52! 种牌序');
-  const plot = page.getByRole('group', { name: '洗牌次数与排列总数的对数对比' });
-  await expect(plot).toContainText('独立洗牌次数 M');
-  await expect(page.locator('.lab-result')).toContainText('至少一次');
-  await expect(page.locator('.lab-result')).toContainText('3.13 × 10^-51');
+  await expect(page.locator('.odds-photo')).toHaveAttribute(
+    'aria-label',
+    opening.slice(0, 3).map(cardLabel).join('、'),
+  );
+  await choose(page, '洗一次试试').click();
+  await choose(page, '再多洗几次呢？').click();
+  await choose(page, '洗到第 4 次').click();
+  const log = await page.locator('.odds-log').innerText();
+  await choose(page, '如果只要任意两次相同呢？').click();
+  expect(await page.locator('.odds-log').innerText()).toBe(log);
+  await expect(page.locator('.odds-two')).toContainText('51.77%');
+  await expect(page.locator('.odds-two')).toContainText('72.22%');
+  await choose(page, '模拟 1,000 组').click();
+  await expect(page.locator('.odds-two small')).toHaveCount(2);
+  await choose(page, '换回 52 张牌').click();
+  await expect(page.locator('.odds-two')).toContainText('4.32 × 10^-41');
+  await expect(page.locator('.odds-two')).toContainText('7.52 × 10^-14');
+  await choose(page, '五成把握找到一对').click();
+  await expect(page.locator('.odds-two b').last()).toHaveText('50.00%');
+  await choose(page, '五成把握命中照片').click();
+  await expect(page.locator('.odds-two b').first()).toHaveText('50.00%');
   await choose(page, '拉到 138 亿年').click();
-  await expect(page.locator('.lab-result')).toContainText('4.32 × 10^-41');
-  await expect(page.locator('.probability-compare')).toContainText('9.33 × 10^-82');
-  await page.getByText('拿三张牌试算一次', { exact: true }).click();
-  await expect(page.locator('.probability-compare')).toContainText('42.13%');
-  await expect(page.locator('.probability-compare')).toContainText('50%');
   await page.getByText('展开完整数字', { exact: true }).click();
   await expect(page.locator('.full-numbers')).toContainText(
     '3,483,959,040,000,000,000,000,000,000',
   );
-  await choose(page, '现在洗一次，比对历史').click();
-  await expect(plot).toContainText('不同旧牌序数的上限 M');
-  await expect(page.locator('.lab-result')).toContainText('实际概率为 K / 52!，上限约为');
   await choose(page, '记录概率发现').click();
-  await nextLab(page, '状态');
+  await expect(page.locator('.story-speech')).toContainText('我心里想');
+  await choose(page, '那电脑洗牌就是完全随机的吗？').click();
+  await expect(page.locator('.story-speech')).toContainText('不一定');
+  await choose(page, '打开实验台').click();
   await expect(page.getByRole('dialog')).toHaveAccessibleName('电脑的空间够吗？');
   await expect(page.getByRole('status')).toContainText('两种排法分不到');
   await choose(page, '3 bit 编号').click();
@@ -136,7 +152,7 @@ test('perform the personalized trick, explain it through four experiments and pa
   await choose(page, '回到魔术，开始推理').click();
   await choose(page, '回到牌桌').click();
   await choose(page, '开始推理').click();
-  const answers = [/完美外洗八次为 1，/, /3 \/ 8/, /超过 1 时取 1/, /公平抽取/];
+  const answers = [/完美外洗八次为 1，/, /3 \/ 8/, /6 对，每两个人/, /公平抽取/];
   for (const [i, answer] of answers.entries()) {
     if (i === 1) {
       await page
@@ -157,11 +173,41 @@ test('perform the personalized trick, explain it through four experiments and pa
     await choose(page, i === answers.length - 1 ? '完成研究' : '下一题').click();
   }
   await expect(page.getByRole('heading', { name: '恭喜通关！' })).toBeVisible();
+  await choose(page, '翻看研究结论').click();
+  await choose(page, '重做生日悖论实验').click();
+  await expect(choose(page, '洗一次试试')).toBeVisible();
+  await choose(page, '关闭窗口').click();
   const saved = await readSave();
   expect(saved.deck).toEqual(opening);
   expect(saved.evidence).toHaveLength(4);
   await page.reload();
   await expect(page.getByRole('heading', { name: '恭喜通关！' })).toBeVisible();
+  await choose(page, '自由实验台').click();
+  const cards = page.locator('.free-grid button');
+  const shuffle = choose(page, '完美外洗 1 次');
+  await expect(page.locator('.free-table .chip')).toHaveCount(0);
+  await expect(cards).toHaveCount(52);
+  await choose(page, '随机打乱 1 次').click();
+  await choose(page, '随机打乱 1,000 次').click();
+  const tracked = cards.nth(17);
+  await tracked.click();
+  const shuffled = await cards.allTextContents();
+  const bars = await page
+    .locator('.free-bars button')
+    .evaluateAll((nodes) => nodes.map((node) => Number(node.ariaLabel!.match(/，(\d+)/)![1])));
+  expect(bars.reduce((a, b) => a + b)).toBe(1001);
+  for (let i = 1; i <= 8; i++) {
+    await shuffle.click();
+    if (i === 2) await expect(page.locator('.free-unlock')).toContainText('各走各路');
+  }
+  expect(await cards.allTextContents()).toEqual(shuffled);
+  await expect(page.locator('.free-unlock')).toContainText('八次归位');
+  await page.reload();
+  await choose(page, '自由实验台').click();
+  await expect(page.locator('.free-award.won')).toHaveCount(3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await choose(page, '返回通关页').click();
   await choose(page, '再来一次').click();
   await expect(choose(page, '坐到牌桌旁')).toBeVisible();
   await page.reload();
@@ -208,6 +254,12 @@ test('resume a notebook written before the count chapter was folded into probabi
   await expect(page.getByRole('complementary')).toContainText('比较过两种交错规则');
   await expect(page.getByRole('complementary')).not.toContainText('摆放过三张牌');
   await choose(page, '打开实验台').click();
-  await expect(page.getByRole('dialog')).toContainText('乘起来就是 52! 种牌序');
+  await choose(page, '5 张').click();
+  await expect(page.locator('.odds')).toContainText('1 / 120');
+  await choose(page, '洗一次试试').click();
+  await choose(page, '再多洗几次呢？').click();
+  await choose(page, '再洗一次').click();
+  await choose(page, '洗到第 14 次').click();
+  await expect(page.locator('.odds-log>div')).toHaveCount(14);
   await expect(page.getByText(/对应原片|出自原视频|《洗乱》/)).toHaveCount(0);
 });

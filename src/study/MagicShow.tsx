@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Camera, ChevronRight, CircleHelp, Sparkles } from 'lucide-react';
 import { outShuffleTimeline } from '../algorithms/perfectOutShuffle';
 import { cardLabel } from '../components/cardData';
@@ -85,6 +86,7 @@ export function MagicShow({
   begin: () => void;
   chooseDoubt: (i: number) => void;
 }) {
+  const reduce = useReducedMotion();
   const [pick, setPick] = useState<number>();
   const [animated, setAnimated] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -127,7 +129,7 @@ export function MagicShow({
   let line: ReactNode;
   let options: ReactNode;
   if (scene === 'choose') {
-    line = '你来动这副牌。从摊开的牌里任选两张对调，拍下这一刻的顺序。照片由你保管。';
+    line = '我说，洗完还能恢复原样。怕我事先排好了牌？你来交换两张，亲自定下我要还原的顺序。';
     options = (
       <span className="show-instruction">
         <Camera size={16} /> {pick === undefined ? '在桌面上先选一张牌' : '再选一张牌，完成交换'}
@@ -138,7 +140,8 @@ export function MagicShow({
       '你看着他一次次切牌、交错、合拢。桌上的牌跟照片里的位置比，正在发生变化。'
     ) : (
       <>
-        拍好了吗？我先洗七次。记住你动过的 <mark>{marked.map(cardLabel).join(' 和 ')}</mark>。
+        只换了 <mark>{marked.map(cardLabel).join(' 和 ')}</mark>，其余 50 张没动。照片拍下的是
+        <mark>交换后</mark>的顺序。盯紧这两张，看我能不能送它们回来。
       </>
     );
     options = !playing ? (
@@ -167,8 +170,8 @@ export function MagicShow({
   } else if (scene === 'seven') {
     line = (
       <>
-        已经跟照片里的位置不同了吧？再洗一次，就回来。
-        <mark>你换过的两张，还有其余五十张，全都会回到原处。</mark>
+        看，记号牌挪了位置。再洗一次，就回来。
+        <mark>全部 52 张都会回到你换好后拍下的位置。</mark>
       </>
     );
     options = <Reply action={() => go('reveal')}>看他洗第八次</Reply>;
@@ -196,7 +199,7 @@ export function MagicShow({
     options = <Reply action={begin}>和小禾一起回放魔术</Reply>;
   }
 
-  const showing = scene === 'choose' ? deck.slice(1, 8) : current.slice(0, 7);
+  const showing = current.slice(1, 8);
   return (
     <>
       <div className="show-setting">
@@ -223,11 +226,11 @@ export function MagicShow({
         <div className="show-round">
           {scene === 'choose' ? (
             <>
-              <Camera size={15} /> 选择两张作为记号
+              <Camera size={15} /> 第 2～8 位 · 选两张做记号
             </>
           ) : scene === 'ready' && !playing ? (
             <>
-              <Camera size={15} /> 起始牌序已保存
+              <Camera size={15} /> 第 2～8 位 · 换好后已拍照
             </>
           ) : round === 8 ? (
             <>
@@ -239,39 +242,37 @@ export function MagicShow({
             </>
           )}
         </div>
-        {round > 0 && (
+        {scene !== 'choose' && (
           <div className="show-markers" aria-label="两张记号牌的位置">
-            {marked.map((id) => (
+            {marked.map((id, i) => (
               <span key={id}>
-                {cardLabel(id)} · 第 {current.indexOf(id) + 1} 位
+                {cardLabel(id)} ·{' '}
+                {round === 0 ? deck.indexOf(marked[1 - i]) + 1 : deck.indexOf(id) + 1} → 第{' '}
+                {current.indexOf(id) + 1} 位
               </span>
             ))}
           </div>
         )}
         <div
           className="show-hand"
-          aria-label={scene === 'choose' ? '可以交换的七张牌' : '当前牌序前七张'}
+          aria-label={scene === 'choose' ? '可以交换的七张牌' : '当前牌序第 2 到 8 张'}
         >
-          {showing.map((id, i) =>
-            scene === 'choose' ? (
-              <button
-                key={id}
-                aria-pressed={pick === i + 1}
-                aria-label={`交换第 ${i + 2} 位 ${cardLabel(id)}`}
-                onClick={() => select(i + 1)}
-              >
-                <Face id={id} />
-              </button>
-            ) : (
-              <div
-                key={id}
-                className={marked.includes(id) ? 'marked-card' : undefined}
-                aria-label={cardLabel(id)}
-              >
-                <Face id={id} />
-              </div>
-            ),
-          )}
+          {showing.map((id, i) => (
+            <motion.button
+              key={id}
+              layout={reduce ? false : 'position'}
+              transition={{ duration: 0.32 }}
+              disabled={scene !== 'choose'}
+              className={marked.includes(id) ? 'marked-card' : undefined}
+              aria-pressed={scene === 'choose' ? pick === i + 1 : undefined}
+              aria-label={
+                scene === 'choose' ? `交换第 ${i + 2} 位 ${cardLabel(id)}` : cardLabel(id)
+              }
+              onClick={() => select(i + 1)}
+            >
+              <Face id={id} />
+            </motion.button>
+          ))}
         </div>
       </div>
       <Dialogue speaker={speaker} options={options}>

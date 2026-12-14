@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -572,7 +571,7 @@ export default function SealedCase() {
             </button>
             <button onClick={() => show('notes')}>调查笔录</button>
             <button onClick={() => show('credits')}>制作名单</button>
-            <Link to="/archive">数学实验档案 ↗</Link>
+
             <button onClick={() => show('reset')}>重新开始</button>
           </>
         )}
